@@ -16,9 +16,70 @@ const (
 	PropertyPrefix = "prefix"
 	// PropertyVersion names the PBO version property.
 	PropertyVersion = "version"
+	// PropertyProduct names the optional PBO product label.
+	PropertyProduct = "product"
 	// PropertyFSShadowing names the PBO filesystem shadowing property.
 	PropertyFSShadowing = "fsShadowing"
 )
+
+// Metadata contains selected properties from a PBO header in their original spelling.
+type Metadata struct {
+	// Prefix is the authored virtual path with its original separators, or empty if absent.
+	Prefix string `json:"prefix" yaml:"prefix"`
+
+	// Version is the opaque version label, if present.
+	Version string `json:"version,omitempty" yaml:"version,omitempty"`
+
+	// Product is the descriptive product label, if present.
+	Product string `json:"product,omitempty" yaml:"product,omitempty"`
+
+	// FSShadowing reports whether the first matching fsShadowing property is set to "1".
+	FSShadowing bool `json:"fs_shadowing" yaml:"fs_shadowing"`
+}
+
+// ReadMetadata reads the selected properties without parsing the archive entry table.
+// Zero-valued limits use the same defaults as ReadHeaders.
+func ReadMetadata(path string, limits ReaderLimits) (Metadata, error) {
+	file, size, err := openFileWithSize(path)
+	if err != nil {
+		return Metadata{}, err
+	}
+	defer func() { _ = file.Close() }()
+
+	return ReadMetadataFromReaderAt(file, size, limits)
+}
+
+// ReadMetadataFromReaderAt reads selected header properties from an existing source.
+// It validates the entire property section and keeps only the first match for each field.
+func ReadMetadataFromReaderAt(ra io.ReaderAt, size int64, limits ReaderLimits) (Metadata, error) {
+	var metadata Metadata
+	var prefixSeen, versionSeen, productSeen, shadowingSeen bool
+
+	_, _, err := scanHeaderSection(ra, size, limits, func(key, value string) {
+		switch {
+		case !prefixSeen && propertyKeyEqual(key, PropertyPrefix):
+			metadata.Prefix = value
+			prefixSeen = true
+
+		case !versionSeen && propertyKeyEqual(key, PropertyVersion):
+			metadata.Version = value
+			versionSeen = true
+
+		case !productSeen && propertyKeyEqual(key, PropertyProduct):
+			metadata.Product = value
+			productSeen = true
+
+		case !shadowingSeen && propertyKeyEqual(key, PropertyFSShadowing):
+			metadata.FSShadowing = value == "1"
+			shadowingSeen = true
+		}
+	})
+	if err != nil {
+		return Metadata{}, err
+	}
+
+	return metadata, nil
+}
 
 // propertyKeyEqual compares property keys using exact ASCII case-insensitive matching.
 func propertyKeyEqual(left string, right string) bool {

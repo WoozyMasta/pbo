@@ -393,11 +393,29 @@ func parseRawMetadata(ra io.ReaderAt, size int64, limits ReaderLimits) (*Reader,
 
 // parseHeaderSection parses bounded fixed header and key-value pairs.
 func parseHeaderSection(ra io.ReaderAt, size int64, limits ReaderLimits) ([]byte, []headerPair, int64, error) {
+	headers := make([]headerPair, 0, 4)
+	header, offset, err := scanHeaderSection(ra, size, limits, func(key, value string) {
+		headers = append(headers, headerPair{Key: key, Value: value})
+	})
+	if err != nil {
+		return nil, nil, 0, err
+	}
+
+	return header, headers, offset, nil
+}
+
+// scanHeaderSection validates each property and visits it in wire order.
+func scanHeaderSection(
+	ra io.ReaderAt,
+	size int64,
+	limits ReaderLimits,
+	visit func(key, value string),
+) ([]byte, int64, error) {
 	if ra == nil {
-		return nil, nil, 0, ErrNilReader
+		return nil, 0, ErrNilReader
 	}
 	if size < headerSize {
-		return nil, nil, 0, fmt.Errorf("%w: short header", ErrInvalidHeader)
+		return nil, 0, fmt.Errorf("%w: short header", ErrInvalidHeader)
 	}
 
 	limits.applyDefaults()
@@ -405,18 +423,17 @@ func parseHeaderSection(ra io.ReaderAt, size int64, limits ReaderLimits) ([]byte
 	header := make([]byte, headerSize)
 	if _, err := boundedRA.ReadAt(header, 0); err != nil {
 		if err == io.EOF {
-			return nil, nil, 0, fmt.Errorf("%w: short header", ErrInvalidHeader)
+			return nil, 0, fmt.Errorf("%w: short header", ErrInvalidHeader)
 		}
 
-		return nil, nil, 0, fmt.Errorf("read header: %w", err)
+		return nil, 0, fmt.Errorf("read header: %w", err)
 	}
 
 	// The first directory entry must be "Vers".
 	if MimeType(binary.LittleEndian.Uint32(header[1:5])) != MimeHeader {
-		return nil, nil, 0, ErrInvalidHeader
+		return nil, 0, ErrInvalidHeader
 	}
 
-	headers := make([]headerPair, 0, 4)
 	off := int64(headerSize)
 	headerEnd := size
 	if remaining := size - off; remaining > limits.MaxHeaderSectionBytes {
@@ -424,10 +441,10 @@ func parseHeaderSection(ra io.ReaderAt, size int64, limits ReaderLimits) ([]byte
 	}
 
 	headerRA := io.NewSectionReader(ra, 0, headerEnd)
-	for {
+	for count := 0; ; count++ {
 		key, n, err := readHeaderField(headerRA, size, headerEnd, off, limits.MaxHeaderFieldBytes)
 		if err != nil {
-			return nil, nil, 0, fmt.Errorf("read header key: %w", err)
+			return nil, 0, fmt.Errorf("read header key: %w", err)
 		}
 
 		off += int64(n)
@@ -435,27 +452,33 @@ func parseHeaderSection(ra io.ReaderAt, size int64, limits ReaderLimits) ([]byte
 			break
 		}
 
-		if len(headers) >= limits.MaxHeaderProperties {
-			return nil, nil, 0, fmt.Errorf("%w: more than %d header properties", ErrReaderLimitExceeded, limits.MaxHeaderProperties)
+		if count >= limits.MaxHeaderProperties {
+			return nil, 0, fmt.Errorf(
+				"%w: more than %d header properties",
+				ErrReaderLimitExceeded, limits.MaxHeaderProperties,
+			)
 		}
 
 		value, n, err := readHeaderField(headerRA, size, headerEnd, off, limits.MaxHeaderFieldBytes)
 		if err != nil {
-			return nil, nil, 0, fmt.Errorf("read header value: %w", err)
+			return nil, 0, fmt.Errorf("read header value: %w", err)
 		}
 
 		off += int64(n)
-		headers = append(headers, headerPair{Key: key, Value: value})
+		visit(key, value)
 	}
 
-	return header, headers, off, nil
+	return header, off, nil
 }
 
 // readHeaderField enforces the field and whole-section limits before growing its buffer.
-func readHeaderField(ra io.ReaderAt, sourceSize int64, headerEnd int64, offset int64, maxFieldBytes int) (string, int, error) {
+func readHeaderField(ra io.ReaderAt, sourceSize, headerEnd, offset int64, maxFieldBytes int) (string, int, error) {
 	if offset >= headerEnd {
 		if headerEnd < sourceSize {
-			return "", 0, fmt.Errorf("%w: header section exceeds %d bytes", ErrReaderLimitExceeded, headerEnd-int64(headerSize))
+			return "", 0, fmt.Errorf(
+				"%w: header section exceeds %d bytes",
+				ErrReaderLimitExceeded, headerEnd-int64(headerSize),
+			)
 		}
 
 		return "", 0, io.EOF
@@ -466,12 +489,19 @@ func readHeaderField(ra io.ReaderAt, sourceSize int64, headerEnd int64, offset i
 	if remaining < int64(fieldLimit) {
 		fieldLimit = int(remaining)
 	}
+
 	value, n, err := readNullTerminated(ra, headerEnd, offset, fieldLimit, ErrReaderLimitExceeded)
 	if err != nil && errors.Is(err, io.EOF) && headerEnd < sourceSize {
-		return "", 0, fmt.Errorf("%w: header section exceeds %d bytes", ErrReaderLimitExceeded, headerEnd-int64(headerSize))
+		return "", 0, fmt.Errorf(
+			"%w: header section exceeds %d bytes",
+			ErrReaderLimitExceeded, headerEnd-int64(headerSize),
+		)
 	}
 	if errors.Is(err, ErrReaderLimitExceeded) && fieldLimit == maxFieldBytes {
-		return "", 0, fmt.Errorf("%w: header field exceeds %d bytes", ErrReaderLimitExceeded, maxFieldBytes)
+		return "", 0, fmt.Errorf(
+			"%w: header field exceeds %d bytes",
+			ErrReaderLimitExceeded, maxFieldBytes,
+		)
 	}
 
 	return value, n, err

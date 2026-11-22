@@ -9,7 +9,7 @@ and edits PBO archives used by Arma and DayZ tools.
 Archive metadata is parsed separately from payload data.
 Opening an archive reads its headers and entry index;
 payload bytes are accessed only when an entry is read or extracted.
-[ReadHeaders] and [ListEntries] provide
+[ReadMetadata], [ReadHeaders], and [ListEntries] provide
 metadata-only access without creating a [Reader].
 
 # Reading
@@ -29,8 +29,10 @@ Lookup normalizes separators, folds ASCII case, and selects the first matching e
 [Reader.EntriesView] and [Reader.RangeEntries] enumerate raw metadata
 without copying the full entry list.
 
-The `pbo/inspect` subpackage selects entries by metadata
-and builds optional display paths without changing raw entry identity.
+  - `pbo/inspect` subpackage selects entries by metadata
+    builds optional display paths without changing raw entry identity.
+  - `pbo/inventory` subpackage scans a directory
+    and groups discovered archives by virtual prefix.
 
 # Extraction
 

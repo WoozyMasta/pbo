@@ -14,6 +14,15 @@ and this project adheres to [Semantic Versioning][].
 ### Removed
 -->
 
+## Unreleased
+
+### Added
+
+* `ReadMetadata` for bounded reads of selected PBO header properties.
+* `pbo/inventory` for scanning PBO directories
+  and grouping archives by virtual prefix,
+  with configurable directory filters and link traversal.
+
 ## [0.5.0][] - 2026-11-22
 
 ### Added

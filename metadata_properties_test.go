@@ -101,6 +101,92 @@ func TestPackOptionsProperties_RoundTrip(t *testing.T) {
 	}
 }
 
+// TestReadMetadata retains the first recognized properties from a noisy header.
+func TestReadMetadata(t *testing.T) {
+	t.Parallel()
+
+	const unknownProperties = 100
+	headers := make([]HeaderPair, 0, 8+unknownProperties)
+	headers = append(headers, []HeaderPair{
+		{Key: "PREFIX", Value: "DZ\\AI"},
+		{Key: PropertyPrefix, Value: "duplicate"},
+		{Key: " version ", Value: "unrecognized"},
+		{Key: PropertyVersion, Value: ""},
+		{Key: "VERSION", Value: "duplicate"},
+		{Key: "Product", Value: "DayZ"},
+		{Key: PropertyFSShadowing, Value: "true"},
+		{Key: "FSSHADOWING", Value: "1"},
+	}...)
+	for range unknownProperties {
+		headers = append(headers, HeaderPair{Key: "unknown", Value: strings.Repeat("\xff", 2048)})
+	}
+
+	data := makeReaderLimitFixture(headers, nil)
+	// The fixture's final record is the table terminator.
+	// A metadata-only read must succeed even if there is no entry table at all.
+	data = data[:len(data)-headerSize]
+	path := filepath.Join(t.TempDir(), "metadata.pbo")
+	if err := os.WriteFile(path, data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := ReadMetadata(path, ReaderLimits{})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	want := Metadata{
+		Prefix:  "DZ\\AI",
+		Product: "DayZ",
+	}
+	if got != want {
+		t.Fatalf("ReadMetadata() = %+v, want %+v", got, want)
+	}
+
+	raw, err := ReadHeaders(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(raw) != len(headers) || raw[len(raw)-1] != headers[len(headers)-1] {
+		t.Fatal("ReadHeaders did not preserve the unknown properties")
+	}
+}
+
+// TestReadMetadataEmptyPrefix checks that an empty first prefix wins over a duplicate.
+func TestReadMetadataEmptyPrefix(t *testing.T) {
+	t.Parallel()
+
+	data := makeReaderLimitFixture([]HeaderPair{
+		{Key: PropertyPrefix, Value: ""},
+		{Key: "PREFIX", Value: "DZ"},
+	}, nil)
+	metadata, err := ReadMetadataFromReaderAt(bytes.NewReader(data), int64(len(data)), ReaderLimits{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if metadata.Prefix != "" {
+		t.Fatalf("prefix = %q, want empty", metadata.Prefix)
+	}
+}
+
+// TestReadMetadataLimits checks that unknown trailing properties still count toward limits.
+func TestReadMetadataLimits(t *testing.T) {
+	t.Parallel()
+
+	data := makeReaderLimitFixture([]HeaderPair{
+		{Key: PropertyPrefix, Value: "DZ"},
+		{Key: "unknown", Value: "opaque"},
+	}, nil)
+	limits := ReaderLimits{MaxHeaderProperties: 1}
+	got, err := ReadMetadataFromReaderAt(bytes.NewReader(data), int64(len(data)), limits)
+	if !errors.Is(err, ErrReaderLimitExceeded) || got != (Metadata{}) {
+		t.Fatalf(
+			"ReadMetadataFromReaderAt() = %+v, %v; want empty result and reader limit error",
+			got, err,
+		)
+	}
+}
+
 func TestPropertyKeyEqual_UsesExactASCIIComparison(t *testing.T) {
 	t.Parallel()
 
