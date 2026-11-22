@@ -1,15 +1,17 @@
-GO          ?= go
-LINTER      ?= golangci-lint
-ALIGNER     ?= betteralign
-VULNCHECK   ?= govulncheck
-BENCHSTAT   ?= benchstat
-BENCH_COUNT ?= 6
-BENCH_REF   ?= bench_baseline.txt
-FUZZ_TIME   ?= 20s
+GO              ?= go
+LINTER          ?= golangci-lint
+ALIGNER         ?= betteralign
+VULNCHECK       ?= govulncheck
+VULNCHECK_SOFT  ?= 0
+BENCHSTAT       ?= benchstat
+BENCH_COUNT     ?= 6
+BENCH_REF       ?= bench_baseline.txt
+FUZZ_TIME       ?= 20s
 
-.PHONY: check ci
+.PHONY: check-fast check ci
 
-check: verify tidy fmt vulncheck vet lint-fix align-fix test test-race fuzz
+check-fast: verify tidy fmt vet lint-fix align-fix test
+check: check-fast test-race vulncheck fuzz
 ci: download tools-ci verify tidy-check fmt-check vulncheck vet lint align test
 
 .PHONY: test test-race
@@ -78,13 +80,15 @@ fmt-check:
 	fi
 
 vulncheck:
-	$(VULNCHECK) ./...
+	$(VULNCHECK) ./... $(if $(filter 1,$(VULNCHECK_SOFT)),|| test $$? -eq 3)
 
 lint:
 	$(LINTER) run ./...
 
 lint-fix:
-	$(LINTER) run --fix ./...
+	$(LINTER) run --fix --disable=goheader ./...
+	@grep -rnE --include='*.go' '^//.*(\^20\[|\^\()' .; test $$? -eq 1
+	$(LINTER) run --enable-only=goheader ./...
 
 align:
 	$(ALIGNER) ./...

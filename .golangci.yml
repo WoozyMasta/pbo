@@ -38,10 +38,14 @@ linters:
 
   settings:
     goheader:
+      values:
+        regexp:
+          YEARS: '^20[0-9]{2}(-20[0-9]{2})?'
+          EXTENSIONS: '^(SPDX-File(Contributor|Comment|Notice|CopyrightText): [^\n]+\n)*'
       template: |-
         SPDX-License-Identifier: MIT
-        Copyright (c) 2026 WoozyMasta
-        Source: github.com/woozymasta/pbo
+        SPDX-FileCopyrightText: {{ YEARS }} WoozyMasta
+        {{ EXTENSIONS }}Source: https://github.com/woozymasta/pbo
     tagliatelle:
       case:
         rules:
