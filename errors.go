@@ -68,4 +68,8 @@ var (
 	ErrInvalidEntryOffset = errors.New("invalid entry offset")
 	// ErrReaderLimitExceeded means parser input exceeds a configured resource limit.
 	ErrReaderLimitExceeded = errors.New("reader limit exceeded")
+	// ErrInvalidMetadata means directory metadata is malformed or cannot be represented safely.
+	ErrInvalidMetadata = errors.New("invalid PBO directory metadata")
+	// ErrMetadataConflict means multiple metadata files or aliases disagree.
+	ErrMetadataConflict = errors.New("conflicting PBO directory metadata")
 )

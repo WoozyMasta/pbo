@@ -169,6 +169,188 @@ func TestReadMetadataEmptyPrefix(t *testing.T) {
 	}
 }
 
+// TestReaderMetadataMatchesMetadataOnlyRead checks the parsed header metadata contract.
+func TestReaderMetadataMatchesMetadataOnlyRead(t *testing.T) {
+	t.Parallel()
+
+	path := filepath.Join(t.TempDir(), "metadata.pbo")
+	headers := []HeaderPair{
+		{
+			Key:   "PREFIX",
+			Value: `DZ\Raw Path`,
+		},
+		{
+			Key:   PropertyPrefix,
+			Value: "ignored",
+		},
+		{
+			Key:   "Version",
+			Value: " 1.0\r\n",
+		},
+		{
+			Key:   "PRODUCT",
+			Value: "DayZ",
+		},
+		{
+			Key:   "fsShadowing",
+			Value: "true",
+		},
+		{
+			Key:   "FSSHADOWING",
+			Value: "1",
+		},
+		{
+			Key:   "custom",
+			Value: "ignored",
+		},
+	}
+	if _, err := PackFile(
+		context.Background(),
+		path,
+		[]Input{
+			{
+				Path: "entry.txt",
+				Open: func() (io.ReadCloser, error) {
+					return io.NopCloser(strings.NewReader("payload")), nil
+				},
+			},
+		},
+		PackOptions{Headers: headers},
+	); err != nil {
+		t.Fatalf("PackFile: %v", err)
+	}
+
+	reader, err := Open(path)
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	defer func() { _ = reader.Close() }()
+
+	want, err := ReadMetadata(path, ReaderLimits{})
+	if err != nil {
+		t.Fatalf("ReadMetadata: %v", err)
+	}
+	if got := reader.Metadata(); got != want {
+		t.Fatalf("Reader.Metadata() = %+v, ReadMetadata() = %+v", got, want)
+	}
+
+	if want.Prefix != `DZ\Raw Path` ||
+		want.Version != " 1.0\r\n" ||
+		want.Product != "DayZ" ||
+		want.FSShadowing {
+		t.Fatalf("metadata = %+v, want first raw values and false shadowing", want)
+	}
+	if got := (*Reader)(nil).Metadata(); got != (Metadata{}) {
+		t.Fatalf("nil Reader.Metadata() = %+v, want zero value", got)
+	}
+
+	data := makeReaderLimitFixture([]HeaderPair{
+		{
+			Key:   PropertyPrefix,
+			Value: "",
+		},
+		{
+			Key:   "PREFIX",
+			Value: "later",
+		},
+		{
+			Key:   PropertyFSShadowing,
+			Value: "true",
+		},
+		{
+			Key:   "FSSHADOWING",
+			Value: "1",
+		},
+	}, nil)
+	emptyPrefixReader, err := NewReaderFromReaderAt(bytes.NewReader(data), int64(len(data)))
+	if err != nil {
+		t.Fatalf("NewReaderFromReaderAt: %v", err)
+	}
+	if got := emptyPrefixReader.Metadata(); got != (Metadata{}) {
+		t.Fatalf("Reader.Metadata() = %+v, want first empty values", got)
+	}
+}
+
+// TestPackOptionsApplyMetadata checks property replacement and option preservation.
+func TestPackOptionsApplyMetadata(t *testing.T) {
+	t.Parallel()
+
+	options := PackOptions{
+		Compress: true,
+		Headers: []HeaderPair{
+			{
+				Key:   "PREFIX",
+				Value: "old",
+			},
+			{
+				Key:   PropertyPrefix,
+				Value: "duplicate",
+			},
+			{
+				Key:   "version",
+				Value: "old",
+			},
+			{
+				Key:   "PRODUCT",
+				Value: "old",
+			},
+			{
+				Key:   PropertyFSShadowing,
+				Value: "1",
+			},
+			{
+				Key:   "custom",
+				Value: "kept",
+			},
+		},
+	}
+	options.ApplyMetadata(Metadata{
+		Prefix:  "DZ/Scripts",
+		Version: "2.0",
+		Product: "Product",
+	})
+
+	if got, ok := propertyValue(options.Headers, PropertyPrefix); !ok || got != `DZ\Scripts` {
+		t.Fatalf("prefix = %q, %v; want normalized prefix", got, ok)
+	}
+	if got, ok := propertyValue(options.Headers, PropertyVersion); !ok || got != "2.0" {
+		t.Fatalf("version = %q, %v; want 2.0", got, ok)
+	}
+	if got, ok := propertyValue(options.Headers, PropertyProduct); !ok || got != "Product" {
+		t.Fatalf("product = %q, %v; want Product", got, ok)
+	}
+	if _, ok := propertyValue(options.Headers, PropertyFSShadowing); ok {
+		t.Fatal("false metadata retained fsShadowing")
+	}
+	if got, ok := propertyValue(options.Headers, "custom"); !ok || got != "kept" {
+		t.Fatalf("custom property = %q, %v; want preserved", got, ok)
+	}
+	if !options.Compress {
+		t.Fatal("ApplyMetadata changed compression options")
+	}
+	if got := len(options.Headers); got != 4 {
+		t.Fatalf("header count = %d, want four unique preserved properties", got)
+	}
+
+	options.SetProperty("version", "caller override")
+	options.ApplyMetadata(Metadata{})
+	if got, ok := propertyValue(options.Headers, PropertyPrefix); !ok || got != "" {
+		t.Fatalf("empty prefix = %q, %v; want explicit empty prefix", got, ok)
+	}
+	if _, ok := propertyValue(options.Headers, PropertyVersion); ok {
+		t.Fatal("empty metadata version did not remove existing property")
+	}
+	if _, ok := propertyValue(options.Headers, PropertyProduct); ok {
+		t.Fatal("empty metadata product did not remove existing property")
+	}
+	if _, ok := propertyValue(options.Headers, PropertyFSShadowing); ok {
+		t.Fatal("empty metadata retained fsShadowing")
+	}
+
+	var nilOptions *PackOptions
+	nilOptions.ApplyMetadata(Metadata{Prefix: "ignored"})
+}
+
 // TestReadMetadataLimits checks that unknown trailing properties still count toward limits.
 func TestReadMetadataLimits(t *testing.T) {
 	t.Parallel()
@@ -187,6 +369,7 @@ func TestReadMetadataLimits(t *testing.T) {
 	}
 }
 
+// TestPropertyKeyEqual_UsesExactASCIIComparison checks byte-wise ASCII folding.
 func TestPropertyKeyEqual_UsesExactASCIIComparison(t *testing.T) {
 	t.Parallel()
 
@@ -195,9 +378,26 @@ func TestPropertyKeyEqual_UsesExactASCIIComparison(t *testing.T) {
 		right string
 		want  bool
 	}{
-		{left: "PREFIX", right: "prefix", want: true},
-		{left: " prefix ", right: "prefix", want: false},
-		{left: "Key", right: "key", want: false},
+		{
+			left:  "PREFIX",
+			right: "prefix",
+			want:  true,
+		},
+		{
+			left:  " prefix ",
+			right: "prefix",
+			want:  false,
+		},
+		{
+			left:  "Key",
+			right: "key",
+			want:  false,
+		},
+		{
+			left:  "\u00e9x",
+			right: "\u00eax",
+			want:  false,
+		},
 	}
 	for _, tc := range testCases {
 		if got := propertyKeyEqual(tc.left, tc.right); got != tc.want {

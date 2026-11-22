@@ -188,6 +188,7 @@ func TestPackFileFromArmaAddonBuilderPayloads(t *testing.T) {
 	); err != nil {
 		t.Fatalf("Extract repacked PBO: %v", err)
 	}
+
 	assertCorpusHashMapsEqual(
 		t,
 		hashExtractedFiles(t, extractDir),
@@ -259,6 +260,9 @@ func hashExtractedFiles(t *testing.T, root string) map[string]string {
 		relative, err := filepath.Rel(root, path)
 		if err != nil {
 			return err
+		}
+		if filepath.ToSlash(relative) == directoryMetadataFile {
+			return nil
 		}
 
 		file, err := rootFS.Open(filepath.ToSlash(relative))

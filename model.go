@@ -270,6 +270,8 @@ type ExtractOptions struct {
 	// RawNames disables default path sanitization during extract.
 	// Colliding output paths are still rejected before writing.
 	RawNames bool `json:"raw_names,omitempty" yaml:"raw_names,omitempty"`
+	// SkipMetadata disables the default .pbo.json output during full extraction.
+	SkipMetadata bool `json:"skip_metadata,omitempty" yaml:"skip_metadata,omitempty"`
 }
 
 // ExtractFileMode controls output file open behavior during extraction.

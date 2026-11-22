@@ -18,6 +18,8 @@ and this project adheres to [Semantic Versioning][].
 
 ### Added
 
+* Directory metadata read/write APIs
+  and automatic `.pbo.json` generation during full extraction.
 * `ReadMetadata` for bounded reads of selected PBO header properties.
 * `pbo/inventory` for scanning PBO directories
   and grouping archives by virtual prefix,

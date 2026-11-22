@@ -22,7 +22,8 @@ const (
 	PropertyFSShadowing = "fsShadowing"
 )
 
-// Metadata contains selected properties from a PBO header in their original spelling.
+// Metadata contains raw values from the four supported PBO header properties.
+// It does not represent arbitrary header properties.
 type Metadata struct {
 	// Prefix is the authored virtual path with its original separators, or empty if absent.
 	Prefix string `json:"prefix" yaml:"prefix"`
@@ -35,6 +36,36 @@ type Metadata struct {
 
 	// FSShadowing reports whether the first matching fsShadowing property is set to "1".
 	FSShadowing bool `json:"fs_shadowing" yaml:"fs_shadowing"`
+}
+
+// metadataAccumulator keeps the first value of each supported header property.
+type metadataAccumulator struct {
+	metadata      Metadata // selected property values
+	prefixSeen    bool     // prevents a later prefix from replacing the first
+	versionSeen   bool     // prevents a later version from replacing the first
+	productSeen   bool     // prevents a later product from replacing the first
+	shadowingSeen bool     // prevents a later shadowing value from replacing the first
+}
+
+// add records one supported property without normalizing its value.
+func (state *metadataAccumulator) add(key, value string) {
+	switch {
+	case !state.prefixSeen && propertyKeyEqual(key, PropertyPrefix):
+		state.metadata.Prefix = value
+		state.prefixSeen = true
+
+	case !state.versionSeen && propertyKeyEqual(key, PropertyVersion):
+		state.metadata.Version = value
+		state.versionSeen = true
+
+	case !state.productSeen && propertyKeyEqual(key, PropertyProduct):
+		state.metadata.Product = value
+		state.productSeen = true
+
+	case !state.shadowingSeen && propertyKeyEqual(key, PropertyFSShadowing):
+		state.metadata.FSShadowing = value == "1"
+		state.shadowingSeen = true
+	}
 }
 
 // ReadMetadata reads the selected properties without parsing the archive entry table.
@@ -52,33 +83,16 @@ func ReadMetadata(path string, limits ReaderLimits) (Metadata, error) {
 // ReadMetadataFromReaderAt reads selected header properties from an existing source.
 // It validates the entire property section and keeps only the first match for each field.
 func ReadMetadataFromReaderAt(ra io.ReaderAt, size int64, limits ReaderLimits) (Metadata, error) {
-	var metadata Metadata
-	var prefixSeen, versionSeen, productSeen, shadowingSeen bool
+	var state metadataAccumulator
 
 	_, _, err := scanHeaderSection(ra, size, limits, func(key, value string) {
-		switch {
-		case !prefixSeen && propertyKeyEqual(key, PropertyPrefix):
-			metadata.Prefix = value
-			prefixSeen = true
-
-		case !versionSeen && propertyKeyEqual(key, PropertyVersion):
-			metadata.Version = value
-			versionSeen = true
-
-		case !productSeen && propertyKeyEqual(key, PropertyProduct):
-			metadata.Product = value
-			productSeen = true
-
-		case !shadowingSeen && propertyKeyEqual(key, PropertyFSShadowing):
-			metadata.FSShadowing = value == "1"
-			shadowingSeen = true
-		}
+		state.add(key, value)
 	})
 	if err != nil {
 		return Metadata{}, err
 	}
 
-	return metadata, nil
+	return state.metadata, nil
 }
 
 // propertyKeyEqual compares property keys using exact ASCII case-insensitive matching.
@@ -87,7 +101,7 @@ func propertyKeyEqual(left string, right string) bool {
 		return false
 	}
 
-	for i := range left {
+	for i := 0; i < len(left); i++ {
 		leftChar := left[i]
 		rightChar := right[i]
 		if leftChar >= 'A' && leftChar <= 'Z' {
@@ -182,6 +196,20 @@ func (r *Reader) Version() (string, bool) {
 	return r.Property(PropertyVersion)
 }
 
+// Metadata returns the selected properties from the already parsed PBO header.
+func (r *Reader) Metadata() Metadata {
+	var state metadataAccumulator
+	if r == nil {
+		return state.metadata
+	}
+
+	for _, header := range r.headers {
+		state.add(header.Key, header.Value)
+	}
+
+	return state.metadata
+}
+
 // FSShadowing reports whether the filesystem shadowing property is set to "1".
 func (r *Reader) FSShadowing() bool {
 	value, ok := r.Property(PropertyFSShadowing)
@@ -225,6 +253,32 @@ func (opts *PackOptions) SetFSShadowing(enabled bool) {
 	}
 
 	opts.DeleteProperty(PropertyFSShadowing)
+}
+
+// ApplyMetadata replaces the four supported PBO header properties.
+//
+// Prefix uses [PackOptions.SetPrefix] normalization.
+// Empty version and product values remove their headers;
+// other properties are preserved.
+func (opts *PackOptions) ApplyMetadata(metadata Metadata) {
+	if opts == nil {
+		return
+	}
+
+	opts.SetPrefix(metadata.Prefix)
+	if metadata.Version == "" {
+		opts.DeleteProperty(PropertyVersion)
+	} else {
+		opts.SetVersion(metadata.Version)
+	}
+
+	if metadata.Product == "" {
+		opts.DeleteProperty(PropertyProduct)
+	} else {
+		opts.SetProperty(PropertyProduct, metadata.Product)
+	}
+
+	opts.SetFSShadowing(metadata.FSShadowing)
 }
 
 // validateHeaderProperties rejects property values that cannot be NUL-terminated safely.

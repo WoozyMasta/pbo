@@ -34,6 +34,11 @@ type extractWorkItem struct {
 // Extraction is parallelized by MaxWorkers.
 // Colliding output paths are rejected before entry writes begin.
 // Compressed output is staged until decoding and checksum validation succeed.
+//
+// Full extraction writes the selected header properties to .pbo.json
+// after all entries succeed; set SkipMetadata to disable this behavior.
+// If writing .pbo.json fails, already extracted files are left in place.
+//
 // By default extraction is fail-fast;
 // set ContinueOnError to keep processing and return the first encountered error at the end.
 func (r *Reader) Extract(ctx context.Context, dstDir string, opts ExtractOptions) error {
@@ -47,13 +52,17 @@ func (r *Reader) Extract(ctx context.Context, dstDir string, opts ExtractOptions
 	if closed {
 		return ErrClosed
 	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 
 	entries := r.entries
 	if opts.Entries != nil {
 		entries = opts.Entries
 	}
+	writeMetadata := opts.Entries == nil && !opts.SkipMetadata
 
-	if len(entries) == 0 {
+	if len(entries) == 0 && !writeMetadata {
 		return nil
 	}
 
@@ -69,6 +78,16 @@ func (r *Reader) Extract(ctx context.Context, dstDir string, opts ExtractOptions
 	fileMode := opts.FileMode
 	if fileMode == "" {
 		fileMode = ExtractFileModeAuto
+	}
+
+	if writeMetadata {
+		switch fileMode {
+		case ExtractFileModeAuto, ExtractFileModeOverwriteSmart, ExtractFileModeTruncate,
+			ExtractFileModeCreateOnly:
+
+		default:
+			return fmt.Errorf("unknown extract file mode %q", fileMode)
+		}
 	}
 
 	dstRootAbs, err := filepath.Abs(dstDir)
@@ -90,8 +109,31 @@ func (r *Reader) Extract(ctx context.Context, dstDir string, opts ExtractOptions
 	if err != nil {
 		return err
 	}
+
+	var metadataData []byte
+	if writeMetadata {
+		if err := validateMetadataOutputPaths(workItems); err != nil {
+			return err
+		}
+
+		metadataData, err = marshalDirectoryMetadata(r.Metadata())
+		if err != nil {
+			return err
+		}
+		if err := validateMetadataDestination(root, fileMode == ExtractFileModeCreateOnly); err != nil {
+			return err
+		}
+	}
+
 	if len(workItems) == 0 {
-		return nil
+		if !writeMetadata {
+			return nil
+		}
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+
+		return writeDirectoryMetadataToRoot(root, metadataData, fileMode == ExtractFileModeCreateOnly)
 	}
 
 	workers := extractWorkerCount(opts.MaxWorkers, len(workItems))
@@ -156,6 +198,30 @@ enqueueLoop:
 
 	if err := ctx.Err(); err != nil {
 		return err
+	}
+
+	if writeMetadata {
+		return writeDirectoryMetadataToRoot(root, metadataData, fileMode == ExtractFileModeCreateOnly)
+	}
+
+	return nil
+}
+
+// validateMetadataOutputPaths reserves the root metadata filename for full extraction.
+func validateMetadataOutputPaths(workItems []extractWorkItem) error {
+	for _, item := range workItems {
+		name := filepath.ToSlash(item.relPath)
+		if len(name) < len(directoryMetadataFile) ||
+			!asciiEqualFold(name[:len(directoryMetadataFile)], directoryMetadataFile) {
+			continue
+		}
+
+		if len(name) == len(directoryMetadataFile) || name[len(directoryMetadataFile)] == '/' {
+			return fmt.Errorf(
+				"entry path %q conflicts with reserved metadata file %q: %w",
+				item.entry.Path, directoryMetadataFile, ErrDuplicateEntryPath,
+			)
+		}
 	}
 
 	return nil
