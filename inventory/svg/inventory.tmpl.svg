@@ -1,0 +1,152 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="{{.Width}}" height="{{.Height}}"
+     viewBox="0 0 {{.Width}} {{.Height}}" role="img" aria-labelledby="title summary">
+  <title id="title">PBO prefix inventory</title>
+  <desc id="summary">{{.Summary}}</desc>
+  <defs>
+    <pattern id="prefix-override" width="7" height="7"
+             patternTransform="rotate(45)" patternUnits="userSpaceOnUse">
+      <path d="M 0 0 V 7" stroke="#a22b25" stroke-opacity="0.22" stroke-width="2"/>
+    </pattern>
+    <pattern id="prefix-duplicate" width="7" height="7"
+             patternTransform="rotate(45)" patternUnits="userSpaceOnUse">
+      <path d="M 0 0 V 7" stroke="#242424" stroke-opacity="0.28" stroke-width="2"/>
+    </pattern>
+    <marker id="arrow" markerWidth="5" markerHeight="6" refX="5" refY="3" orient="auto">
+      <path d="M 0 0 L 5 3 L 0 6 Z" fill="#a35b42"/>
+    </marker>
+  </defs>
+  <style>
+    text { fill: #46251e; font-family: Consolas, monospace; font-size: 13px; }
+    .heading { font-size: 20px; font-weight: bold; }
+    .edge { fill: none; stroke: #a35b42; stroke-width: 1.15; marker-end: url(#arrow); }
+    .prefix-box { fill: #fbe3d1; stroke: #aa5636; }
+    .archive-box { fill: #f5f1ed; stroke: #9d8173; }
+    .game-box { fill: #e3efe5; stroke: #52765f; }
+    .mod-box { fill: #e0ecfb; stroke: #416b9f; }
+    .ebo-box { fill: #eee2f8; stroke: #8055a1; }
+    .shadowing > rect, .shadowing-box { stroke: #a22b25; stroke-width: 1.5; }
+    .shadowing > .prefix-box, .shadowing > .archive-box, .shadowing-box { fill: #f9cfc5; }
+    .size { fill: #6c493b; }
+    .chart-id { fill: #fffdfa; font-size: 12px; font-weight: bold; }
+    .steam-link { cursor: pointer; }
+    .steam-link:hover text { text-decoration: underline; }
+    .chart-heading { font-weight: bold; }
+    .audit-heading { font-weight: bold; }
+    .audit-column { fill: #6c493b; font-weight: bold; }
+    .audit-cell { fill: #46251e; }
+    .audit-duplicate .audit-cell { fill: #a22b25; font-weight: bold; }
+    .duplicate-prefix-box { fill: #f9cfc5; stroke: #a22b25; stroke-width: 3; }
+    .override-key { fill: #f9cfc5; stroke: #a22b25; }
+    .override-hatch, .duplicate-hatch { pointer-events: none; }
+    .override-hatch { fill: url(#prefix-override); }
+    .duplicate-hatch { fill: url(#prefix-duplicate); }
+  </style>
+  <rect width="100%" height="100%" fill="#fffdfa"/>
+  <text x="24" y="32" class="heading">PBO prefix inventory</text>
+  <text x="24" y="55">{{.Summary}}</text>
+  {{- with .Breakdown}}
+  <text x="24" y="75">{{.}}</text>
+  {{- end}}
+  {{- with .Chart}}
+  <text class="chart-heading" x="24" y="133">Size by source</text>
+  {{- range .}}
+  <path d="{{.Arc}}" fill="none" stroke="{{.Color}}" stroke-width="{{$.ChartStroke}}">
+    <title>{{.Title}}</title>
+  </path>
+  {{- end}}
+  {{- range .}}
+  {{- if .SectorID}}
+  {{- if .IDLink}}
+  <a class="steam-link" href="{{.IDLink}}" target="_blank" rel="noopener noreferrer">
+    <text class="chart-id" text-anchor="middle" y="4" transform="{{.Transform}}">{{.SectorID}}</text>
+  </a>
+  {{- else}}
+  <text class="chart-id" text-anchor="middle" y="4" transform="{{.Transform}}">{{.SectorID}}</text>
+  {{- end}}
+  {{- end}}
+  {{- end}}
+  <text class="chart-heading" x="46" y="{{$.ChartLegendY}}">Source</text>
+  <text class="chart-heading" x="{{$.ChartIDX}}" y="{{$.ChartLegendY}}" text-anchor="end">ID</text>
+  <text class="chart-heading" x="{{$.ChartSizeX}}" y="{{$.ChartLegendY}}" text-anchor="end">Size</text>
+  <text class="chart-heading" x="{{$.ChartShareX}}" y="{{$.ChartLegendY}}" text-anchor="end">Share</text>
+  {{- range .}}
+  <g class="chart-source">
+    <title>{{.Title}}</title>
+    <rect x="24" y="{{.BoxY}}" width="12" height="12" fill="{{.Color}}"/>
+    <text x="46" y="{{.Y}}">{{.Label}}</text>
+    {{- if .IDLink}}
+    <a class="steam-link" href="{{.IDLink}}" target="_blank" rel="noopener noreferrer">
+      <text x="{{$.ChartIDX}}" y="{{.Y}}" text-anchor="end">{{.ID}}</text>
+    </a>
+    {{- else}}
+    <text x="{{$.ChartIDX}}" y="{{.Y}}" text-anchor="end">{{.ID}}</text>
+    {{- end}}
+    <text x="{{$.ChartSizeX}}" y="{{.Y}}" text-anchor="end">{{.Size}}</text>
+    <text x="{{$.ChartShareX}}" y="{{.Y}}" text-anchor="end">{{.Share}}</text>
+  </g>
+  {{- end}}
+  {{- end}}
+  {{- range .AuditTables}}
+  {{- $table := .}}
+  <g class="audit-table">
+    <text class="audit-heading" x="24" y="{{$table.HeadingY}}">{{$table.Title}}</text>
+    {{- range $table.Columns}}
+    <text class="audit-column" x="{{.X}}" y="{{$table.HeaderY}}"{{if .End}} text-anchor="end"{{end}}>{{.Label}}</text>
+    {{- end}}
+    {{- range $table.Rows}}
+    <g class="audit-row {{.Kind}}">
+      {{- $row := .}}
+      {{- range $index, $cell := .Cells}}
+      {{- $column := index $table.Columns $index}}
+      {{- if $cell.Link}}
+      <a class="steam-link" href="{{$cell.Link}}" target="_blank" rel="noopener noreferrer">
+        <text class="audit-cell" x="{{$column.X}}" y="{{$row.Y}}"{{if $column.End}} text-anchor="end"{{end}}>{{$cell.Text}}</text>
+      </a>
+      {{- else}}
+      <text class="audit-cell" x="{{$column.X}}" y="{{$row.Y}}"{{if $column.End}} text-anchor="end"{{end}}>{{$cell.Text}}</text>
+      {{- end}}
+      {{- end}}
+    </g>
+    {{- end}}
+  </g>
+  {{- end}}
+  <text class="heading tree-heading" x="24" y="{{.TreeHeadingY}}">PBO prefix tree</text>
+  <rect class="game-box" x="24" y="{{.TreeLegendY}}" width="16" height="13"/>
+  <text class="tree-legend-label" x="48" y="{{.TreeLegendTextY}}">Game PBO</text>
+  {{- if .HasEBO}}
+  <rect class="ebo-box" x="140" y="{{.TreeLegendY}}" width="16" height="13"/>
+  <text class="tree-legend-label" x="164" y="{{.TreeLegendTextY}}">EBO</text>
+  {{- end}}
+  <rect class="mod-box" x="220" y="{{.TreeLegendY}}" width="16" height="13"/>
+  <text class="tree-legend-label" x="244" y="{{.TreeLegendTextY}}">Mod PBO</text>
+  <rect class="override-key" x="325" y="{{.TreeLegendY}}" width="16" height="13"/>
+  <rect class="override-hatch" x="325" y="{{.TreeLegendY}}" width="16" height="13"/>
+  <text class="tree-legend-label" x="349" y="{{.TreeLegendTextY}}">Override</text>
+  <rect class="shadowing-box" x="430" y="{{.TreeLegendY}}" width="16" height="13"/>
+  <text class="tree-legend-label" x="454" y="{{.TreeLegendTextY}}">Shadow</text>
+  <rect class="duplicate-prefix-box" x="525" y="{{.TreeLegendY}}" width="16" height="13"/>
+  <rect class="duplicate-hatch" x="525" y="{{.TreeLegendY}}" width="16" height="13"/>
+  <text class="tree-legend-label" x="549" y="{{.TreeLegendTextY}}">Duplicate</text>
+  <rect class="archive-box" x="670" y="{{.TreeLegendY}}" width="16" height="13"/>
+  <text class="tree-legend-label" x="694" y="{{.TreeLegendTextY}}">Unclassified</text>
+  {{- range .Rows}}
+  {{- with .Edge}}
+  <path class="edge" d="{{.}}"/>
+  {{- end}}
+  {{- end}}
+  {{- range .Rows}}
+  <g class="{{.Kind}}{{if .Shadowing}} shadowing{{end}}{{if .Override}} overriding{{end}}">
+    <title>{{.Title}}</title>
+    <rect class="{{.BoxClass}}"
+          x="{{.X}}" y="{{.Y}}" width="{{.Width}}" height="{{$.RowHeight}}" rx="2"/>
+    {{- if .Override}}
+    <rect class="override-hatch" x="{{.X}}" y="{{.Y}}" width="{{.Width}}" height="{{$.RowHeight}}" rx="2"/>
+    {{- end}}
+    {{- if .Duplicate}}
+    <rect class="duplicate-hatch" x="{{.X}}" y="{{.Y}}" width="{{.Width}}" height="{{$.RowHeight}}" rx="2"/>
+    {{- end}}
+    <text x="{{.LabelX}}" y="{{.LabelY}}">{{.Label}}</text>
+    <text class="size" x="{{.SizeX}}" y="{{.LabelY}}">{{.Size}}</text>
+  </g>
+  {{- end}}
+</svg>

@@ -2,7 +2,7 @@
 // Copyright (c) 2026 WoozyMasta
 // Source: github.com/woozymasta/pbo
 
-// Package inventory catalogs PBO archives on disk and groups them by virtual prefix.
+// Package inventory catalogs PBO and EBO files on disk and groups them by virtual prefix.
 package inventory
 
 import (
@@ -26,13 +26,33 @@ const (
 	DiagnosticReadDirectory = "read-directory"
 	// DiagnosticReadLink reports an unreadable target when following a link.
 	DiagnosticReadLink = "read-link"
-	// DiagnosticReadArchive reports a PBO that could not be opened or inspected.
+	// DiagnosticReadArchive reports an archive that could not be opened or inspected.
 	DiagnosticReadArchive = "read-archive"
 	// DiagnosticMissingPrefix reports a missing or empty archive prefix.
 	DiagnosticMissingPrefix = "missing-prefix"
 	// DiagnosticInvalidPrefix reports a prefix that cannot be represented as a relative virtual path.
 	DiagnosticInvalidPrefix = "invalid-prefix"
 )
+
+const (
+	// OriginGame identifies an archive classified as game content by the caller.
+	OriginGame ArchiveOrigin = "game"
+	// OriginMod identifies an archive classified as mod content by the caller.
+	OriginMod ArchiveOrigin = "mod"
+)
+
+const (
+	// KindPBO identifies a file discovered with the .pbo extension.
+	KindPBO ArchiveKind = "pbo"
+	// KindEBO identifies a file discovered with the .ebo extension.
+	KindEBO ArchiveKind = "ebo"
+)
+
+// ArchiveOrigin is a caller-provided classification. The zero value is unknown.
+type ArchiveOrigin string
+
+// ArchiveKind records the on-disk extension. A zero value is treated as PBO in reports.
+type ArchiveKind string
 
 // Options controls traversal and header resource limits.
 type Options struct {
@@ -46,11 +66,26 @@ type Options struct {
 	// FollowLinks includes symlinks and junctions, including targets outside the supplied root.
 	// Each physical directory and archive is visited through its first accepted path.
 	FollowLinks bool
+
+	// IncludeEBO inventories .ebo files through the same header-only reader as .pbo files.
+	IncludeEBO bool
 }
 
-// Archive describes one physical PBO and its selected header properties.
+// Catalog contains the results of one metadata-only scan.
+type Catalog struct {
+	// Root is the absolute scan directory.
+	Root string `json:"root" yaml:"root"`
+
+	// Archives lists discovered archives in relative-path order, including files with unreadable headers.
+	Archives []Archive `json:"archives" yaml:"archives"`
+
+	// Diagnostics reports omissions and metadata issues encountered during traversal.
+	Diagnostics []Diagnostic `json:"diagnostics,omitempty" yaml:"diagnostics,omitempty"`
+}
+
+// Archive describes one physical archive and its selected header properties.
 type Archive struct {
-	// Path is the absolute host path that can be passed to pbo.Open.
+	// Path is the absolute host path of the archive.
 	Path string `json:"path" yaml:"path"`
 
 	// RelativePath is the slash-separated path from the scanned root.
@@ -64,6 +99,15 @@ type Archive struct {
 
 	// Product is the descriptive product label from the header.
 	Product string `json:"product,omitempty" yaml:"product,omitempty"`
+
+	// Source is the caller-supplied catalog label when this archive is added to a tree.
+	Source string `json:"source,omitempty" yaml:"source,omitempty"`
+
+	// Kind identifies the archive's filename extension.
+	Kind ArchiveKind `json:"kind,omitempty" yaml:"kind,omitempty"`
+
+	// Origin is the optional caller-supplied game or mod classification.
+	Origin ArchiveOrigin `json:"origin,omitempty" yaml:"origin,omitempty"`
 
 	// SizeBytes is the physical archive size, including its header and any trailer.
 	SizeBytes int64 `json:"size_bytes" yaml:"size_bytes"`
@@ -84,18 +128,6 @@ type Diagnostic struct {
 	Message string `json:"message" yaml:"message"`
 }
 
-// Catalog contains the results of one metadata-only scan.
-type Catalog struct {
-	// Root is the absolute scan directory.
-	Root string `json:"root" yaml:"root"`
-
-	// Archives lists discovered PBOs in relative-path order, including files with unreadable headers.
-	Archives []Archive `json:"archives" yaml:"archives"`
-
-	// Diagnostics reports omissions and metadata issues encountered during traversal.
-	Diagnostics []Diagnostic `json:"diagnostics,omitempty" yaml:"diagnostics,omitempty"`
-}
-
 // scanner owns traversal state for one scan.
 type scanner struct {
 	ctx         context.Context                // checked between filesystem operations
@@ -106,7 +138,7 @@ type scanner struct {
 	opts        Options                        // validated traversal and parsing policy
 }
 
-// Scan inventories regular .pbo files under an explicit directory.
+// Scan inventories regular .pbo files and optionally .ebo files under an explicit directory.
 // An unreadable root, invalid option or canceled context returns an error.
 // Failures below the root are recorded in the catalog.
 func Scan(ctx context.Context, root string, opts Options) (Catalog, error) {
@@ -216,8 +248,10 @@ func (state *scanner) walk(relative string) error {
 				state.report(name, DiagnosticReadDirectory, err.Error())
 			}
 
-		case mode.IsRegular() && strings.EqualFold(filepath.Ext(entry.Name()), ".pbo"):
-			state.readArchive(name)
+		case mode.IsRegular():
+			if kind := scanArchiveKind(entry.Name(), state.opts.IncludeEBO); kind != "" {
+				state.readArchive(name, kind)
+			}
 		}
 	}
 
@@ -279,7 +313,7 @@ func (state *scanner) linkTargetMode(relative string, mode fs.FileMode) (fs.File
 }
 
 // readArchive records physical metadata even if its header cannot be read.
-func (state *scanner) readArchive(relative string) {
+func (state *scanner) readArchive(relative string, kind ArchiveKind) {
 	file, err := state.open(relative)
 	if err != nil {
 		state.report(relative, DiagnosticReadArchive, err.Error())
@@ -309,6 +343,7 @@ func (state *scanner) readArchive(relative string) {
 	archive := Archive{
 		Path:         filepath.Join(state.catalog.Root, relative),
 		RelativePath: filepath.ToSlash(relative),
+		Kind:         kind,
 		SizeBytes:    info.Size(),
 	}
 
@@ -323,6 +358,21 @@ func (state *scanner) readArchive(relative string) {
 	}
 
 	state.catalog.Archives = append(state.catalog.Archives, archive)
+}
+
+// scanArchiveKind selects extensions enabled by the scan policy.
+func scanArchiveKind(name string, includeEBO bool) ArchiveKind {
+	extension := filepath.Ext(name)
+	switch {
+	case strings.EqualFold(extension, ".pbo"):
+		return KindPBO
+
+	case includeEBO && strings.EqualFold(extension, ".ebo"):
+		return KindEBO
+
+	default:
+		return ""
+	}
 }
 
 // archivePrefix validates the authored path before any normalization can erase invalid segments.

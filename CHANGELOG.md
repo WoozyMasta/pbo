@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning][].
 * `pbo/inventory` for scanning PBO directories
   and grouping archives by virtual prefix,
   with configurable directory filters and link traversal.
+* `pbo/inventory/svg` rendering for PBO inventory.
 
 ## [0.5.0][] - 2026-11-22
 

@@ -33,6 +33,8 @@ without copying the full entry list.
     builds optional display paths without changing raw entry identity.
   - `pbo/inventory` subpackage scans a directory
     and groups discovered archives by virtual prefix.
+    It can combine catalogs into a shared tree.
+  - `pbo/inventory/svg` renders an inventory tree as SVG.
 
 # Extraction
 

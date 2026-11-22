@@ -88,6 +88,7 @@ func TestScan(t *testing.T) {
 		Prefix:       "DZ/UI",
 		Version:      "127729",
 		Product:      "DayZ",
+		Kind:         inventory.KindPBO,
 		SizeBytes:    info.Size(),
 	}
 	if got := catalog.Archives[0]; got != wantArchive {
@@ -113,6 +114,13 @@ func TestScan(t *testing.T) {
 		t.Fatalf("root children = %+v, want one DZ node", tree.Children)
 	}
 
+	if len(tree.Archives) != 4 ||
+		tree.PBOCount != 6 ||
+		tree.EBOCount != 0 ||
+		tree.SizeBytes == 0 {
+		t.Fatalf("root inventory = %+v, want four unprefixed and six total PBOs", tree)
+	}
+
 	dz := tree.Children[0]
 	if len(dz.Children) != 1 || dz.Children[0].Name != "UI" {
 		t.Fatalf("DZ children = %+v, want one UI node", dz.Children)
@@ -124,6 +132,115 @@ func TestScan(t *testing.T) {
 		!archives[1].FSShadowing ||
 		archives[1].RelativePath != "patch.pbo" {
 		t.Fatalf("DZ/UI archives = %+v, want base and shadowing patch", archives)
+	}
+
+	if dz.Children[0].PBOCount != 2 ||
+		dz.Children[0].FSShadowingCount != 1 ||
+		dz.Children[0].SizeBytes == 0 {
+		t.Fatalf(
+			"DZ/UI aggregates = %+v, want two PBOs and one shadowing archive",
+			dz.Children[0],
+		)
+	}
+}
+
+// TestTreeAdd combines case variants and preserves archive provenance.
+func TestTreeAdd(t *testing.T) {
+	t.Parallel()
+
+	stock := inventory.Catalog{Archives: []inventory.Archive{
+		{Prefix: "DZ/UI", RelativePath: "dta/gui.pbo"},
+	}}
+	patch := inventory.Catalog{Archives: []inventory.Archive{
+		{Prefix: "dz/ui", RelativePath: "addons/patch.pbo", FSShadowing: true},
+		{Prefix: "Core", RelativePath: "addons/core.pbo"},
+		{Prefix: "DZ/aa", RelativePath: "addons/aa.pbo"},
+	}}
+
+	var tree inventory.Tree
+	tree.Add("DayZ", stock)
+	root := tree.Root()
+	tree.Add("Workshop", patch)
+	if len(root.Children) != 2 ||
+		root.Children[0].Name != "Core" ||
+		root.Children[1].Name != "DZ" {
+		t.Fatalf("root children = %+v, want Core and DZ", root.Children)
+	}
+
+	children := root.Children[1].Children
+	if len(children) != 2 ||
+		children[0].Name != "aa" ||
+		children[1].Name != "UI" {
+		t.Fatalf("DZ children = %+v, want aa and UI", children)
+	}
+
+	archives := children[1].Archives
+	if len(archives) != 2 ||
+		archives[0].Source != "DayZ" ||
+		archives[1].Source != "Workshop" ||
+		!archives[1].FSShadowing {
+		t.Fatalf("UI archives = %+v, want DayZ and Workshop with shadowing", archives)
+	}
+
+	if stock.Archives[0].Source != "" ||
+		patch.Archives[0].Source != "" {
+		t.Fatal("Tree.Add modified an input catalog")
+	}
+}
+
+// TestScanIncludeEBO keeps an unreadable header in the inventory alongside valid EBO metadata.
+func TestScanIncludeEBO(t *testing.T) {
+	t.Parallel()
+
+	root := t.TempDir()
+	packArchive(
+		t,
+		filepath.Join(root, "world.EBO"),
+		pbo.HeaderPair{Key: pbo.PropertyPrefix, Value: "DZ\\world"},
+	)
+	invalid := []byte("bad header")
+
+	if err := os.WriteFile(
+		filepath.Join(root, "invalid.ebo"), invalid, 0o600,
+	); err != nil {
+		t.Fatal(err)
+	}
+
+	catalog, err := inventory.Scan(
+		t.Context(), root, inventory.Options{IncludeEBO: true},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(catalog.Archives) != 2 || len(catalog.Diagnostics) != 1 {
+		t.Fatalf("want two EBOs and one diagnostic, got %+v", catalog)
+	}
+
+	bad, good := catalog.Archives[0], catalog.Archives[1]
+	if bad.Kind != inventory.KindEBO ||
+		bad.Prefix != "" ||
+		bad.SizeBytes != int64(len(invalid)) {
+		t.Fatalf("invalid EBO must retain its kind and physical size, got %+v", bad)
+	}
+
+	if good.Kind != inventory.KindEBO ||
+		good.Prefix != "DZ/world" ||
+		good.SizeBytes <= 0 {
+		t.Fatalf("valid EBO must include its prefix and physical size, got %+v", good)
+	}
+
+	if diagnostic := catalog.Diagnostics[0]; diagnostic.Path != "invalid.ebo" ||
+		diagnostic.Code != inventory.DiagnosticReadArchive {
+		t.Fatalf("unexpected diagnostic %+v", diagnostic)
+	}
+
+	tree := catalog.PrefixTree()
+	wantSize := uint64(max(bad.SizeBytes, 0)) + uint64(max(good.SizeBytes, 0))
+	if tree.PBOCount != 0 ||
+		tree.EBOCount != 2 ||
+		len(tree.Archives) != 1 ||
+		tree.SizeBytes != wantSize {
+		t.Fatalf("EBO tree inventory = %+v, want two EBOs including the unprefixed file", tree)
 	}
 }
 

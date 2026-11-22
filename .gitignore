@@ -192,3 +192,4 @@ bench_*.txt
 cmd/
 !testdata/**/*.jpg
 !testdata/**/*.png
+!/inventory/svg/inventory.tmpl.svg
