@@ -49,7 +49,9 @@ func TestPack_RequiresEmptyNonTruncatableOutputAtOffsetZero(t *testing.T) {
 		t.Parallel()
 		original := []byte("existing bytes")
 		out := &memWriteSeeker{buf: append([]byte(nil), original...)}
-		if _, err := Pack(context.Background(), out, outputTestInputs(), PackOptions{}); !errors.Is(err, ErrOutputNotEmpty) {
+		if _, err := Pack(
+			context.Background(), out, outputTestInputs(), PackOptions{},
+		); !errors.Is(err, ErrOutputNotEmpty) {
 			t.Fatalf("Pack error=%v, want ErrOutputNotEmpty", err)
 		}
 		if !bytes.Equal(out.buf, original) || out.off != 0 {
@@ -60,7 +62,9 @@ func TestPack_RequiresEmptyNonTruncatableOutputAtOffsetZero(t *testing.T) {
 	t.Run("non-zero position", func(t *testing.T) {
 		t.Parallel()
 		out := &memWriteSeeker{off: 1}
-		if _, err := Pack(context.Background(), out, outputTestInputs(), PackOptions{}); !errors.Is(err, ErrOutputPosition) {
+		if _, err := Pack(
+			context.Background(), out, outputTestInputs(), PackOptions{},
+		); !errors.Is(err, ErrOutputPosition) {
 			t.Fatalf("Pack error=%v, want ErrOutputPosition", err)
 		}
 		if len(out.buf) != 0 || out.off != 1 {
@@ -87,7 +91,9 @@ func TestPackAndHash_ResetsTruncatableOutput(t *testing.T) {
 		buf: bytes.Repeat([]byte{0xa5}, 4096),
 		off: 37,
 	}}
-	if _, _, err := PackAndHash(context.Background(), out, outputTestInputs(), PackOptions{}, SignVersionV3, GameTypeDayZ); err != nil {
+	if _, _, err := PackAndHash(
+		context.Background(), out, outputTestInputs(), PackOptions{}, SignVersionV3, GameTypeDayZ,
+	); err != nil {
 		t.Fatalf("PackAndHash: %v", err)
 	}
 	if out.off != int64(len(out.buf)) {
@@ -204,7 +210,14 @@ func TestFilePack_ReplacesExistingTargetWithVerifiedArchive(t *testing.T) {
 		{
 			name: "PackAndHashFile",
 			pack: func(path string, inputs []Input) error {
-				_, _, err := PackAndHashFile(context.Background(), path, inputs, PackOptions{}, SignVersionV3, GameTypeDayZ)
+				_, _, err := PackAndHashFile(
+					context.Background(),
+					path,
+					inputs,
+					PackOptions{},
+					SignVersionV3,
+					GameTypeDayZ,
+				)
 				return err
 			},
 		},

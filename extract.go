@@ -272,9 +272,15 @@ func prepareExtractWorkItems(entries []EntryInfo) ([]extractWorkItem, error) {
 		collisionKey := strings.ToLower(filepath.ToSlash(relPath))
 		if isFile, exists := pathKinds[collisionKey]; exists {
 			if isFile {
-				return nil, fmt.Errorf("entry path %q resolves to a duplicate output path: %w", entry.Path, ErrDuplicateEntryPath)
+				return nil, fmt.Errorf(
+					"entry path %q resolves to a duplicate output path: %w",
+					entry.Path, ErrDuplicateEntryPath,
+				)
 			}
-			return nil, fmt.Errorf("entry path %q conflicts with an entry directory: %w", entry.Path, ErrDuplicateEntryPath)
+			return nil, fmt.Errorf(
+				"entry path %q conflicts with an entry directory: %w",
+				entry.Path, ErrDuplicateEntryPath,
+			)
 		}
 
 		parts := strings.Split(collisionKey, "/")
@@ -287,7 +293,10 @@ func prepareExtractWorkItems(entries []EntryInfo) ([]extractWorkItem, error) {
 			}
 
 			if isFile, exists := pathKinds[parentKey]; exists && isFile {
-				return nil, fmt.Errorf("entry path %q is nested under a file entry: %w", entry.Path, ErrDuplicateEntryPath)
+				return nil, fmt.Errorf(
+					"entry path %q is nested under a file entry: %w",
+					entry.Path, ErrDuplicateEntryPath,
+				)
 			}
 
 			pathKinds[parentKey] = false

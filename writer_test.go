@@ -127,7 +127,10 @@ func TestShouldUseInMemoryCompressPath(t *testing.T) {
 
 			got := shouldUseInMemoryCompressPath(tc.opts, tc.sizeHint, tc.limit)
 			if got != tc.want {
-				t.Fatalf("shouldUseInMemoryCompressPath(%+v, %d, %d) = %v, want %v", tc.opts, tc.sizeHint, tc.limit, got, tc.want)
+				t.Fatalf(
+					"shouldUseInMemoryCompressPath(%+v, %d, %d) = %v, want %v",
+					tc.opts, tc.sizeHint, tc.limit, got, tc.want,
+				)
 			}
 		})
 	}
@@ -748,7 +751,9 @@ func TestLargeWriteBufferRoundTrip(t *testing.T) {
 	}}
 
 	out := filepath.Join(t.TempDir(), "out.pbo")
-	if _, err := PackFile(context.Background(), out, inputs, PackOptions{WriterBufferSize: LargeWriteBuffer}); err != nil {
+	if _, err := PackFile(
+		context.Background(), out, inputs, PackOptions{WriterBufferSize: LargeWriteBuffer},
+	); err != nil {
 		t.Fatalf("pack: %v", err)
 	}
 

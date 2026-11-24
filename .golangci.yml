@@ -16,6 +16,7 @@ linters:
     - gocritic
     - bodyclose
     - gosec
+    - lll
     - nilerr
     - predeclared
     - revive
@@ -32,9 +33,10 @@ linters:
     presets:
       - common-false-positives
     paths:
-      - third_party$
-      - builtin$
-      - examples$
+      - '(^|/)(third_party|builtin|examples)/'
+    rules:
+      - linters: [lll]
+        source: '`[a-zA-Z0-9_]+:"[^"]*".*`'
 
   settings:
     goheader:
@@ -46,11 +48,16 @@ linters:
         SPDX-License-Identifier: MIT
         SPDX-FileCopyrightText: {{ YEARS }} WoozyMasta
         {{ EXTENSIONS }}Source: https://github.com/woozymasta/pbo
+
     tagliatelle:
       case:
         rules:
           json: snake
           yaml: snake
+
+    lll:
+      line-length: 120
+      tab-width: 4
 
 issues:
   max-issues-per-linter: 0
@@ -59,9 +66,17 @@ issues:
 formatters:
   enable:
     - goimports
+    - golines
+
+  settings:
+    golines:
+      max-len: 120
+      tab-len: 4
+      shorten-comments: true
+      chain-split-dots: true
+      reformat-tags: false
+
   exclusions:
     generated: lax
     paths:
-      - third_party$
-      - builtin$
-      - examples$
+      - '(^|/)(third_party|builtin|examples)/'

@@ -181,7 +181,10 @@ func Scan(ctx context.Context, root string, opts Options) (Catalog, error) {
 			return Catalog{}, fmt.Errorf("stat PBO inventory root %q: %w", absolute, err)
 		}
 		if !info.IsDir() {
-			return Catalog{}, fmt.Errorf("open PBO inventory root %q: %w: expected a directory", absolute, fs.ErrInvalid)
+			return Catalog{}, fmt.Errorf(
+				"open PBO inventory root %q: %w: expected a directory",
+				absolute, fs.ErrInvalid,
+			)
 		}
 
 		directory, err := os.OpenRoot(absolute)

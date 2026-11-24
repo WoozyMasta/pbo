@@ -40,7 +40,10 @@ func replaceExistingOutputFile(tempPath string, outPath string, backupPath strin
 
 	if err := os.Rename(tempPath, outPath); err != nil {
 		if restoreErr := os.Rename(backupPath, outPath); restoreErr != nil {
-			return fmt.Errorf("install replacement PBO: %w; restore previous PBO from %q: %v", err, backupPath, restoreErr)
+			return fmt.Errorf(
+				"install replacement PBO: %w; restore previous PBO from %q: %v",
+				err, backupPath, restoreErr,
+			)
 		}
 
 		return fmt.Errorf("install replacement PBO: %w", err)

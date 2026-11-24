@@ -104,7 +104,9 @@ func TestExtract_RootContainsSymlinks(t *testing.T) {
 				if string(got) != "outside" {
 					t.Fatalf("outside target changed to %q", got)
 				}
-			} else if _, statErr := os.Stat(filepath.Join(linkTarget, "payload.txt")); !errors.Is(statErr, os.ErrNotExist) {
+			} else if _, statErr := os.Stat(
+				filepath.Join(linkTarget, "payload.txt"),
+			); !errors.Is(statErr, os.ErrNotExist) {
 				t.Fatalf("outside payload must not be created, stat error = %v", statErr)
 			}
 		})

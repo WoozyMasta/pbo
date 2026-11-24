@@ -183,7 +183,8 @@ func buildInspectArchive(entryCount int, payload []byte) []byte {
 		archive.WriteString(inspectBenchPath(index))
 		archive.WriteByte(0)
 		fields := make([]byte, 20)
-		binary.LittleEndian.PutUint32(fields[16:20], uint32(len(payload))) //nolint:gosec // Benchmark payloads are small fixed fixtures.
+		//nolint:gosec // Benchmark payloads are small fixed fixtures.
+		binary.LittleEndian.PutUint32(fields[16:20], uint32(len(payload)))
 		archive.Write(fields)
 	}
 	archive.WriteByte(0)
@@ -207,8 +208,10 @@ func buildCompressedInspectArchive(entryCount int, packed []byte, decodedSize in
 		archive.WriteByte(0)
 		fields := make([]byte, 20)
 		binary.LittleEndian.PutUint32(fields[0:4], uint32(pbo.MimeCompress))
-		binary.LittleEndian.PutUint32(fields[4:8], uint32(decodedSize))   //nolint:gosec // Benchmark payload is a fixed small fixture.
-		binary.LittleEndian.PutUint32(fields[16:20], uint32(len(packed))) //nolint:gosec // Benchmark payload is a fixed small fixture.
+		//nolint:gosec // Benchmark payload is a fixed small fixture.
+		binary.LittleEndian.PutUint32(fields[4:8], uint32(decodedSize))
+		//nolint:gosec // Benchmark payload is a fixed small fixture.
+		binary.LittleEndian.PutUint32(fields[16:20], uint32(len(packed)))
 		archive.Write(fields)
 	}
 	archive.WriteByte(0)

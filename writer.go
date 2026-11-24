@@ -480,7 +480,8 @@ func replaceOutputFileWithBackup(tempPath string, outPath string, backupPath str
 // acquirePackWriter returns a buffered writer and release callback for Pack.
 func acquirePackWriter(out io.Writer, size int) (*bufio.Writer, func()) {
 	if size == DefaultWriteBuffer {
-		w := defaultPackWriterPool.Get().(*bufio.Writer) //nolint:forcetypeassert // pool contains only *bufio.Writer
+		//nolint:forcetypeassert // pool contains only *bufio.Writer
+		w := defaultPackWriterPool.Get().(*bufio.Writer)
 		w.Reset(out)
 
 		return w, func() {
@@ -494,7 +495,8 @@ func acquirePackWriter(out io.Writer, size int) (*bufio.Writer, func()) {
 
 // acquirePackCopyBuffer returns reusable payload copy buffer and release callback.
 func acquirePackCopyBuffer() ([]byte, func()) {
-	arr := defaultPackCopyBufferPool.Get().(*[packCopyBufferSize]byte) //nolint:forcetypeassert // pool contains only fixed-size buffers
+	//nolint:forcetypeassert // pool contains only fixed-size buffers
+	arr := defaultPackCopyBufferPool.Get().(*[packCopyBufferSize]byte)
 	buf := arr[:]
 
 	return buf, func() {
@@ -1054,7 +1056,12 @@ func shouldUseInMemoryCompressPath(opts PackOptions, sizeHint int64, maxEntrySiz
 }
 
 // shouldUseProfiledInMemoryPath keeps profile-excluded entries on the raw streaming path.
-func shouldUseProfiledInMemoryPath(opts PackOptions, bounds compressionSizeBounds, sizeHint int64, maxEntrySize int64) bool {
+func shouldUseProfiledInMemoryPath(
+	opts PackOptions,
+	bounds compressionSizeBounds,
+	sizeHint int64,
+	maxEntrySize int64,
+) bool {
 	if bounds == (compressionSizeBounds{}) {
 		return shouldUseInMemoryCompressPath(opts, sizeHint, maxEntrySize)
 	}
@@ -1079,7 +1086,16 @@ func writeCompressedCandidatePayloadInMemory(
 	copyBuf []byte,
 	maxEntrySize int64,
 ) (writtenEntry, error) {
-	return writeProfiledCandidatePayloadInMemory(dst, src, in, opts, compressionSizeBounds{}, currentOffset, copyBuf, maxEntrySize)
+	return writeProfiledCandidatePayloadInMemory(
+		dst,
+		src,
+		in,
+		opts,
+		compressionSizeBounds{},
+		currentOffset,
+		copyBuf,
+		maxEntrySize,
+	)
 }
 
 // writeProfiledCandidatePayloadInMemory buffers only bytes eligible under global and format limits.

@@ -508,7 +508,7 @@ func readHeaderField(ra io.ReaderAt, sourceSize, headerEnd, offset int64, maxFie
 }
 
 // parseEntriesBuffered parses entry records from index table and returns payload start offset.
-func (r *Reader) parseEntriesBuffered(ra io.ReaderAt, tableOffset int64, size int64, limits ReaderLimits) (int64, error) {
+func (r *Reader) parseEntriesBuffered(ra io.ReaderAt, tableOffset, size int64, limits ReaderLimits) (int64, error) {
 	if tableOffset >= size {
 		return 0, fmt.Errorf("read entry filename: %w", io.EOF)
 	}
@@ -791,7 +791,7 @@ func readNullTerminatedBuffered(br *bufio.Reader, spill *[]byte, maxBytes int) (
 }
 
 // readNullTerminated reads a bounded zero-terminated string from a declared source range.
-func readNullTerminated(ra io.ReaderAt, sourceSize int64, offset int64, maxBytes int, limitErr error) (string, int, error) {
+func readNullTerminated(ra io.ReaderAt, sourceSize, offset int64, maxBytes int, limitErr error) (string, int, error) {
 	if offset < 0 || offset >= sourceSize {
 		return "", 0, io.EOF
 	}

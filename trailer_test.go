@@ -404,7 +404,10 @@ func TestOpen_TrailerDetectionDoesNotHashPayload(t *testing.T) {
 	_ = r.Close()
 	t.Logf("reader consumed %d of %d archive bytes during Open", counted.bytesRead, len(data))
 	if counted.bytesRead >= int64(len(data))/2 {
-		t.Fatalf("Open read %d bytes from a %d-byte PBO; trailer detection must not hash payload", counted.bytesRead, len(data))
+		t.Fatalf(
+			"Open read %d bytes from a %d-byte PBO; trailer detection must not hash payload",
+			counted.bytesRead, len(data),
+		)
 	}
 }
 
@@ -424,6 +427,7 @@ func TestReadHeaders_SealedDoesNotReadPayload(t *testing.T) {
 	if _, err := PackFile(context.Background(), plainPath, input, packOpts); err != nil {
 		t.Fatalf("PackFile plain: %v", err)
 	}
+
 	key := sealedTestKey()
 	sealedOpts := packOpts
 	sealedOpts.SealedKey = &key
@@ -444,8 +448,11 @@ func TestReadHeaders_SealedDoesNotReadPayload(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ReadHeaders plain: %v", err)
 	}
+
 	counted := &byteCountingReaderAt{reader: bytes.NewReader(sealedData)}
-	sealedHeaders, err := ReadHeadersFromReaderAtWithOptions(counted, int64(len(sealedData)), ReaderOptions{SealedKey: &key})
+	sealedHeaders, err := ReadHeadersFromReaderAtWithOptions(
+		counted, int64(len(sealedData)), ReaderOptions{SealedKey: &key},
+	)
 	if err != nil {
 		t.Fatalf("ReadHeaders sealed: %v", err)
 	}

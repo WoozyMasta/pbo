@@ -8,11 +8,13 @@ BENCH_COUNT     ?= 6
 BENCH_REF       ?= bench_baseline.txt
 FUZZ_TIME       ?= 20s
 
+.NOTPARALLEL:
+
 .PHONY: check-fast check ci
 
-check-fast: verify tidy fmt vet lint-fix align-fix test
+check-fast: verify tidy vet align-fix lint-fix test
 check: check-fast test-race vulncheck fuzz
-ci: download tools-ci verify tidy-check fmt-check vulncheck vet lint align test
+ci: download tools-ci verify tidy-check vulncheck vet align lint test
 
 .PHONY: test test-race
 
@@ -63,21 +65,16 @@ tidy:
 
 tidy-check:
 	@$(GO) mod tidy
-	@git diff --stat --exit-code -- go.mod go.sum || ( \
+	@test -z "$$(git status --porcelain -- go.mod go.sum)" || { \
 		echo "go mod tidy: repository is not tidy"; \
 		exit 1; \
-	)
+	}
 
 fmt:
-	gofmt -w .
+	$(LINTER) fmt ./...
 
 fmt-check:
-	@files="$$(gofmt -l .)"; \
-	if [ -n "$$files" ]; then \
-		echo "$$files"; \
-		echo "gofmt: files need formatting"; \
-		exit 1; \
-	fi
+	$(LINTER) fmt --diff ./...
 
 vulncheck:
 	$(VULNCHECK) ./... $(if $(filter 1,$(VULNCHECK_SOFT)),|| test $$? -eq 3)
@@ -85,17 +82,16 @@ vulncheck:
 lint:
 	$(LINTER) run ./...
 
-lint-fix:
+lint-fix: fmt
 	$(LINTER) run --fix --disable=goheader ./...
-	@grep -rnE --include='*.go' '^//.*(\^20\[|\^\()' .; test $$? -eq 1
+	@git grep --untracked --exclude-standard -nE '^//.*(\^20\[|\^\()' -- '*.go'; test $$? -eq 1
 	$(LINTER) run --enable-only=goheader ./...
 
 align:
 	$(ALIGNER) ./...
 
 align-fix:
-	-$(ALIGNER) -apply ./...
-	$(ALIGNER) ./...
+	$(ALIGNER) -apply ./... || { test $$? -eq 3 && $(ALIGNER) ./...; }
 
 .PHONY: tools tools-ci tool-golangci-lint tool-betteralign tool-benchstat
 

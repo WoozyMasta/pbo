@@ -216,7 +216,11 @@ func verifySHA1Trailer(ra io.ReaderAt, size int64) ([20]byte, bool, error) {
 // headerSection and indexBuf are hashed from memory;
 // only the payload region [dataStart, fileEnd) is read from ra.
 // This avoids re-reading the header and index for files produced by Pack.
-func computeHash1FromSections(headerSection, indexBuf []byte, ra io.ReaderAt, dataStart, fileEnd int64) ([]byte, error) {
+func computeHash1FromSections(
+	headerSection, indexBuf []byte,
+	ra io.ReaderAt,
+	dataStart, fileEnd int64,
+) ([]byte, error) {
 	h := sha1.New() //nolint:gosec // Trailer and signature format requires SHA1.
 	h.Write(headerSection)
 	h.Write(indexBuf)

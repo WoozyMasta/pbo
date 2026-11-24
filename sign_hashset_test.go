@@ -376,7 +376,10 @@ func TestShouldHashFileForSign_Policies(t *testing.T) {
 			version:  SignVersionV2,
 			gameType: GameTypeArma,
 			included: []string{"cpp", "nm", "xob", "anm", "edds", "emat", "ptc", "sqfc", "c", "sqf"},
-			excluded: []string{"paa", "jpg", "p3d", "tga", "rvmat", "lip", "ogg", "wss", "png", "rtm", "pac", "fxy", "wrp"},
+			excluded: []string{
+				"paa", "jpg", "p3d", "tga", "rvmat", "lip", "ogg",
+				"wss", "png", "rtm", "pac", "fxy", "wrp",
+			},
 		},
 		{
 			name:     "dayz-v2",
@@ -503,7 +506,8 @@ func TestComputeSignFileHashEmptySentinels(t *testing.T) {
 			if version == SignVersionV3 {
 				payload = "gnihton"
 			}
-			want := sha1.Sum([]byte(payload)) //nolint:gosec // Empty-file hash sentinels are format-defined SHA-1 values.
+			//nolint:gosec // Empty-file hash sentinels are format-defined SHA-1 values.
+			want := sha1.Sum([]byte(payload))
 
 			for _, entries := range [][]EntryInfo{nil, {{Path: "empty.c", DataSize: 0}}} {
 				for _, gameType := range []GameType{GameTypeArma, GameTypeDayZ} {
@@ -599,7 +603,12 @@ func createCompressedSignFixturePBO(t *testing.T, payload []byte) string {
 }
 
 // computePackedFileHashForTest mirrors filehash rules over packed payload bytes.
-func computePackedFileHashForTest(r *Reader, entries []EntryInfo, version SignVersion, gameType GameType) ([]byte, error) {
+func computePackedFileHashForTest(
+	r *Reader,
+	entries []EntryInfo,
+	version SignVersion,
+	gameType GameType,
+) ([]byte, error) {
 	f, ok := r.ra.(*os.File)
 	if !ok {
 		return nil, ErrNilReader

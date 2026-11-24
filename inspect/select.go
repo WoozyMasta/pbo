@@ -129,7 +129,10 @@ func validateOptions(opts Options) (string, string, uint32, error) {
 		typ, ok := bimime.Lookup(typeID)
 		// A whitelist containing unknown or non-binary IDs would make the exclusion policy ambiguous.
 		if !ok || !typ.Has(bimime.TraitBinary) {
-			return "", "", 0, fmt.Errorf("%w: allowed type %q is not a registered binary type", ErrInvalidOptions, typeID)
+			return "", "", 0, fmt.Errorf(
+				"%w: allowed type %q is not a registered binary type",
+				ErrInvalidOptions, typeID,
+			)
 		}
 	}
 

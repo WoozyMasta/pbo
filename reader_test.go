@@ -291,7 +291,10 @@ func TestOpenWithOptions_StoredOffsetCompatReadsGappedPayload(t *testing.T) {
 		t.Fatalf("len(listed)=%d, want 2", len(listed))
 	}
 	if listed[0].Offset != firstOffset || listed[1].Offset != secondOffset {
-		t.Fatalf("listed offsets = [%d, %d], want [%d, %d]", listed[0].Offset, listed[1].Offset, firstOffset, secondOffset)
+		t.Fatalf(
+			"listed offsets = [%d, %d], want [%d, %d]",
+			listed[0].Offset, listed[1].Offset, firstOffset, secondOffset,
+		)
 	}
 
 	gotA, err := rCompat.ReadEntry("a.txt")
