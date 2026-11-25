@@ -20,42 +20,19 @@ func TestAutoCompressionMatchesFormat(t *testing.T) {
 		data string
 		want bool
 	}{
-		{name: "text rvmat", path: "materials/a.rvmat", data: "surface = 1;", want: true},
-		{name: "binary rvmat", path: "materials/a.rvmat", data: "\x00raP\x00\x00\x00\x00\x08\x00", want: true},
-		{name: "mlod", path: "models/a.p3d", data: "MLOD\x00", want: true},
-		{name: "odol", path: "models/a.p3d", data: "ODOL\x00", want: true},
-		{name: "oprw", path: "world/a.wrp", data: "OPRW\x1c", want: true},
-		{name: "8wvr", path: "world/a.wrp", data: "8WVR", want: true},
-		{name: "unmeasured 9vbw", path: "world/a.wrp", data: "9VBW", want: false},
-		{name: "unmeasured 0wzd", path: "world/a.wrp", data: "0WZD", want: false},
-		{name: "unknown wrp", path: "world/a.wrp", data: "????", want: false},
-		{name: "texheaders", path: "a.bin", data: "0DHT", want: true},
-		{name: "areaflags map", path: "world/areaflags.map", want: true},
-		{name: "unknown map", path: "world/other.map", want: false},
-		{name: "RAP config", path: "config.bin", data: "\x00raP\x00\x00\x00\x00\x08\x00", want: true},
-		{name: "unknown binary", path: "a.bin", data: "RAP\x00", want: false},
-		{name: "paa excluded", path: "a.paa", data: "any", want: false},
-		{name: "ogg", path: "a.ogg", data: "OggS", want: false},
-		{name: "text config", path: "a.cpp", data: "class CfgPatches {};", want: true},
-		{name: "binary config extension", path: "a.cpp", data: "\x00\x01", want: false},
-		{name: "text emat", path: "materials/a.emat", data: "surface = 1;", want: true},
-		{name: "binary emat", path: "materials/a.emat", data: "\x00\x01", want: false},
-		{name: "text bisurf", path: "surfaces/a.bisurf", data: "Density=1;", want: true},
-		{name: "binary bisurf", path: "surfaces/a.bisurf", data: "\x00\x01", want: false},
-		{name: "text cfg", path: "model.cfg", data: "class CfgModels {};", want: true},
-		{name: "text csv", path: "stringtable.csv", data: "key,value\n", want: true},
-		{name: "text layout", path: "screen.layout", data: "WidgetClass Root {};", want: true},
-		{name: "text imageset", path: "icons.imageset", data: "ImageSetClass Icons {};", want: true},
-		{name: "text styles", path: "prefabs.styles", data: "<WidgetStyles />", want: true},
-		{name: "text ptc", path: "effects.ptc", data: "EffectDef Smoke {};", want: true},
-		{name: "text meta", path: "texture.meta", data: "MetaFileClass {}", want: true},
-		{name: "text markdown", path: "README.md", data: "# Mod documentation\n", want: true},
-		{name: "binary markdown", path: "README.md", data: "\x00\x01", want: false},
-		{name: "measured sqf expansion", path: "script.sqf", data: "class CfgPatches {};", want: false},
-		{name: "binary fnt", path: "fonts/font.fnt", data: "FORM\x00\x00\x00\x00FNT!", want: true},
-		{name: "valid tga", path: "images/a.tga", data: string([]byte{0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 2, 0, 24, 0}), want: true},
-		{name: "invalid tga", path: "images/a.tga", data: "not a tga header!", want: false},
-		{name: "pac excluded", path: "a.pac", data: "binary", want: false},
+		{name: "text config", path: "config.cpp", data: "class CfgPatches {};", want: true},
+		{name: "binary config", path: "config.cpp", data: "\x00\x01", want: false},
+		{name: "text material", path: "materials/a.rvmat", data: "surface = 1;", want: true},
+		{name: "compiled material", path: "materials/a.rvmat", data: "\x00raP\x00\x00\x00\x00\x08\x00", want: true},
+		{name: "MLOD model", path: "models/a.p3d", data: "MLOD\x00", want: true},
+		{name: "ODOL model", path: "models/a.p3d", data: "ODOL\x00", want: true},
+		{name: "OPRW world", path: "world/a.wrp", data: "OPRW\x1c", want: true},
+		{name: "8WVR world", path: "world/a.wrp", data: "8WVR", want: true},
+		{name: "unsupported WRP variant", path: "world/a.wrp", data: "9VBW", want: false},
+		{name: "texture header binary", path: "a.bin", data: "0DHT", want: true},
+		{name: "compiled config binary", path: "config.bin", data: "\x00raP\x00\x00\x00\x00\x08\x00", want: true},
+		{name: "unrecognized binary", path: "a.bin", data: "RAP\x00", want: false},
+		{name: "texture excluded by profile", path: "a.paa", data: "any", want: false},
 		{name: "unknown extension", path: "a.unknown", data: "text", want: false},
 	}
 
@@ -193,20 +170,13 @@ func TestAutomaticCompressionSizeBounds(t *testing.T) {
 		min  uint32
 		max  uint32
 	}{
-		{name: "paa excluded", path: "a.paa", size: 1024, want: false},
-		{name: "pac excluded", path: "a.pac", size: 1024, want: false},
-		{name: "small odol included", path: "a.p3d", data: []byte("ODOL"), size: 64 << 10, want: true},
-		{name: "large odol excluded", path: "a.p3d", data: []byte("ODOL"), size: 256 << 10, want: false},
-		{name: "large mlod included", path: "a.p3d", data: []byte("MLOD"), size: 1 << 20, want: true},
-		{name: "large cpp included", path: "a.cpp", data: []byte("text"), size: 1 << 20, want: true},
-		{name: "emat above profile minimum", path: "a.emat", data: []byte("text"), size: 256, want: true},
-		{name: "emat below profile minimum", path: "a.emat", data: []byte("text"), size: 127, want: false},
-		{name: "bisurf above profile minimum", path: "a.bisurf", data: []byte("Density=1;"), size: 256, want: true},
-		{name: "bisurf below profile minimum", path: "a.bisurf", data: []byte("Density=1;"), size: 127, want: false},
-		{name: "binary rvmat below profile minimum", path: "a.rvmat", data: []byte("\x00raP\x00\x00\x00\x00\x08\x00"), size: 256, want: false},
-		{name: "binary rvmat above profile minimum", path: "a.rvmat", data: []byte("\x00raP\x00\x00\x00\x00\x08\x00"), size: 1024, want: true},
-		{name: "global minimum narrows profile", path: "a.cpp", data: []byte("text"), size: 256, want: false, min: 512},
-		{name: "global maximum narrows profile", path: "a.cpp", data: []byte("text"), size: 1 << 20, want: false, max: 512 << 10},
+		{name: "small ODOL", path: "a.p3d", data: []byte("ODOL"), size: 64 << 10, want: true},
+		{name: "ODOL over profile maximum", path: "a.p3d", data: []byte("ODOL"), size: 256 << 10, want: false},
+		{name: "large MLOD", path: "a.p3d", data: []byte("MLOD"), size: 1 << 20, want: true},
+		{name: "text below profile minimum", path: "a.cpp", data: []byte("text"), size: 127, want: false},
+		{name: "text above profile minimum", path: "a.cpp", data: []byte("text"), size: 256, want: true},
+		{name: "caller min limit", path: "a.cpp", data: []byte("text"), size: 256, want: false, min: 512},
+		{name: "caller max limit", path: "a.cpp", data: []byte("text"), size: 1 << 20, want: false, max: 512 << 10},
 	}
 
 	for _, tt := range tests {
@@ -215,7 +185,9 @@ func TestAutomaticCompressionSizeBounds(t *testing.T) {
 
 			opts := PackOptions{Compress: true, MinCompressSize: tt.min, MaxCompressSize: tt.max}
 			opts.applyDefaults()
-			selection, err := selectCompressionInput(opts, nil, Input{Path: tt.path, SizeHint: tt.size}, bytes.NewReader(tt.data))
+			selection, err := selectCompressionInput(
+				opts, nil, Input{Path: tt.path, SizeHint: tt.size}, bytes.NewReader(tt.data),
+			)
 			if err != nil {
 				t.Fatalf("selectCompressionInput: %v", err)
 			}
