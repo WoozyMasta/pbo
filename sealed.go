@@ -74,6 +74,7 @@ func prepareReaderAtWithSealedOptions(
 	if ra == nil {
 		return nil, ErrNilReader
 	}
+
 	if err := validateTrailerMode(trailerMode); err != nil {
 		return nil, err
 	}
@@ -203,12 +204,14 @@ func applySealedTransformToReadWriteAt(
 	}
 
 	buffer := make([]byte, int(bufferSize))
+
 	for batchStart := layout.headerSkip; batchStart < layout.transformEnd; {
 		batchEnd := minInt64(
 			((batchStart/sealedIOBatchSize)+1)*sealedIOBatchSize,
 			layout.transformEnd,
 		)
 		batch := buffer[:int(batchEnd-batchStart)]
+
 		if err := readFullAt(ra, batch, batchStart); err != nil {
 			return fmt.Errorf("read sealed batch: %w", err)
 		}
@@ -238,6 +241,7 @@ func applySealedTransformToReadWriteAt(
 // parseSealedKey converts optional sealed key to internal key representation.
 func parseSealedKey(value *SealedKey) sealedKey {
 	var key sealedKey
+
 	if value == nil {
 		return key
 	}
@@ -251,6 +255,7 @@ func parseSealedKey(value *SealedKey) sealedKey {
 // buildSealedLayout resolves the sealed transform range and seed.
 func buildSealedLayout(ra io.ReaderAt, size int64, limits ReaderLimits) (sealedLayout, error) {
 	var layout sealedLayout
+
 	if ra == nil {
 		return layout, ErrNilReader
 	}
@@ -317,6 +322,7 @@ func applySealedRangeInPlace(data []byte, offset int64, layout sealedLayout, key
 
 	rangeStart := maxInt64(offset, layout.headerSkip)
 	rangeEnd := minInt64(offset+int64(len(data)), layout.transformEnd)
+
 	if rangeStart >= rangeEnd {
 		return
 	}
@@ -344,10 +350,12 @@ func applySealedRangeInPlace(data []byte, offset int64, layout sealedLayout, key
 func sealedSegmentAt(layout sealedLayout, pos int64) (segmentStart int64, segmentEnd int64, streamPos uint32) {
 	segmentStart = (pos / sealedBlockSize) * sealedBlockSize
 	segmentEnd = minInt64(segmentStart+sealedBlockSize, layout.transformEnd)
+
 	streamPos, err := checkedInt64ToUint32(segmentStart)
 	if err != nil {
 		return segmentStart, segmentEnd, 0
 	}
+
 	if segmentStart < layout.headerSkip {
 		segmentStart = layout.headerSkip
 	}
@@ -417,6 +425,7 @@ func sealedInitIterations(curPos uint32, seed uint32) int {
 	tmpiBits += 0xFFC00000
 	tmpiBits += 256
 	tmpi := int64(tmpiBits)
+
 	if tmpiBits >= 0x80000000 {
 		tmpi -= 1 << 32
 	}
@@ -461,11 +470,13 @@ func newSealedRC4StateForStreamPos(key sealedKey, seed uint32, streamPos uint32)
 // newSealedRC4State initializes one RC4-like state with warmup.
 func newSealedRC4State(key []byte, warmup int) sealedRC4State {
 	var s sealedRC4State
+
 	for i := range 256 {
 		s.state[i] = byte(i)
 	}
 
 	var j uint8
+
 	for i := range 256 {
 		j += key[i%len(key)] + s.state[i]
 		s.state[i], s.state[j] = s.state[j], s.state[i]

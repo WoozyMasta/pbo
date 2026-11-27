@@ -44,6 +44,7 @@ func selectCompressionInput(
 	if !shouldUseCompressionForInput(opts, matcher, in) {
 		return compressionSelection{source: src}, nil
 	}
+
 	if len(opts.CompressRules) > 0 {
 		return compressionSelection{candidate: true, source: src}, nil
 	}
@@ -60,6 +61,7 @@ func selectCompressionInput(
 	prefixSize := max(compressionProfilePrefixSize, bimime.RequiredPrefix(in.Path, bimime.ProfileThorough))
 	prefix := make([]byte, prefixSize)
 	n, err := io.ReadFull(src, prefix)
+
 	if err != nil && err != io.EOF && err != io.ErrUnexpectedEOF {
 		return compressionSelection{}, fmt.Errorf("read compression profile prefix for %s: %w", in.Path, err)
 	}
@@ -67,6 +69,7 @@ func selectCompressionInput(
 	prefix = prefix[:n]
 	bounds, ok := autoCompressionBounds(in.Path, prefix)
 	replayed := io.MultiReader(bytes.NewReader(prefix), src)
+
 	if !ok || !compressionSizeHintMatches(opts, bounds, in.SizeHint) {
 		return compressionSelection{source: replayed}, nil
 	}
@@ -115,6 +118,7 @@ func autoCompressionBounds(entryPath string, prefix []byte) (compressionSizeBoun
 
 	case ".bin":
 		isRAPConfig := result.Type == "bi.config.main.bin" && result.ByContent == "bi.rap"
+
 		return defaultBounds, result.ByContent == "bi.texheaders" || isRAPConfig
 
 	case ".bisurf":
@@ -138,11 +142,13 @@ func autoCompressionBounds(entryPath string, prefix []byte) (compressionSizeBoun
 		}
 
 		typ, found := bimime.Lookup(result.Type)
+
 		return compressionSizeBounds{min: 128}, found && typ.Has(bimime.TraitText) && isTextCompressionPrefix(prefix)
 
 	case ".c", ".cfg", ".cpp", ".csv", ".emat", ".hpp", ".imageset", ".json",
 		".layout", ".meta", ".ptc", ".styles", ".txt", ".xml":
 		typ, found := bimime.Lookup(result.Type)
+
 		return compressionSizeBounds{min: 128}, found && typ.Has(bimime.TraitText) && isTextCompressionPrefix(prefix)
 
 	case ".p3d":
@@ -206,6 +212,7 @@ func compressionSizeHintMatches(opts PackOptions, bounds compressionSizeBounds, 
 	if opts.MinCompressSize > bounds.min {
 		bounds.min = opts.MinCompressSize
 	}
+
 	if sizeHint < int64(bounds.min) || sizeHint > int64(opts.MaxCompressSize) {
 		return false
 	}

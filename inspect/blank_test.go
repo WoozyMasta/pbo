@@ -43,6 +43,7 @@ func TestScanBlankOnly(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
+
 			if got := scanBlankOnly(test.data); got != test.want {
 				t.Fatalf("scanBlankOnly(%q) = %d, want %d", test.data, got, test.want)
 			}
@@ -67,6 +68,7 @@ func FuzzScanBlankOnly(f *testing.F) {
 		if first > blankScanHasContent {
 			t.Fatalf("unexpected scanner result %d", first)
 		}
+
 		if second := scanBlankOnly(data); first != second {
 			t.Fatalf("scanner is not deterministic: first=%d second=%d", first, second)
 		}

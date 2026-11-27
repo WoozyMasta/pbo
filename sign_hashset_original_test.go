@@ -114,12 +114,14 @@ func TestCanonicalCorpusIntegrity(t *testing.T) {
 	for _, source := range sourceManifest.Files {
 		path := filepath.Join(root, "source", filepath.FromSlash(source.Path))
 		data := readCorpusFile(t, path)
+
 		if int64(len(data)) != source.Bytes {
 			t.Errorf("source %q size=%d, want %d", source.Path, len(data), source.Bytes)
 		}
 
 		assertSHA256(t, data, source.SHA256, "source "+source.Path)
 	}
+
 	if got := canonicalSourceTreeSHA256(sourceManifest.Files); got != sourceManifest.TreeSHA256 {
 		t.Errorf("source tree SHA-256=%s, want %s", got, sourceManifest.TreeSHA256)
 	}
@@ -137,6 +139,7 @@ func TestCanonicalCorpusIntegrity(t *testing.T) {
 
 		assertSHA256(t, data, artifact.SHA256, "PBO "+artifact.ID)
 		verifyCanonicalPBO(t, data, artifact)
+
 		if artifact.PayloadManifest.Path != "" {
 			_ = loadCanonicalPayloadManifest(t, artifact)
 		}
@@ -152,9 +155,11 @@ func TestCanonicalCorpusIntegrity(t *testing.T) {
 
 		pboData := readCorpusFile(t, filepath.Join(root, filepath.FromSlash(signature.InputPBO)))
 		assertSHA256(t, pboData, signature.InputPBOSHA256, "signature input PBO "+signature.ID)
+
 		version, hashes, key, err := recoverCanonicalSignatureHashes(sigData)
 		if err != nil {
 			t.Errorf("recover %s hash vectors: %v", signature.ID, err)
+
 			continue
 		}
 
@@ -173,9 +178,11 @@ func TestCanonicalCorpusIntegrity(t *testing.T) {
 
 		publicPath := filepath.Join(root, "keys", keyName+".bikey")
 		publicData := readCorpusFile(t, publicPath)
+
 		publicKey, err := parseCanonicalPublicKey(publicData)
 		if err != nil {
 			t.Errorf("parse public key for %s: %v", signature.ID, err)
+
 			continue
 		}
 
@@ -198,6 +205,7 @@ func TestComputeHashSetMatchesOriginalSignatureVectors(t *testing.T) {
 			t.Parallel()
 
 			pboPath := filepath.Join(canonicalCorpusDir, filepath.FromSlash(signature.InputPBO))
+
 			hashes, err := ComputeHashSet(
 				pboPath,
 				SignVersion(signature.Version),
@@ -219,7 +227,9 @@ func loadCanonicalCorpusManifest(t *testing.T) canonicalCorpusManifest {
 	t.Helper()
 
 	manifestData := readCorpusFile(t, filepath.Join(canonicalCorpusDir, "manifest.json"))
+
 	var manifest canonicalCorpusManifest
+
 	if err := json.Unmarshal(manifestData, &manifest); err != nil {
 		t.Fatalf("decode corpus manifest: %v", err)
 	}
@@ -234,10 +244,13 @@ func loadCanonicalSourceManifest(t *testing.T, manifest canonicalCorpusManifest)
 	path := filepath.Join(canonicalCorpusDir, filepath.FromSlash(manifest.SourceManifest.Path))
 	data := readCorpusFile(t, path)
 	assertSHA256(t, data, manifest.SourceManifest.SHA256, "source manifest")
+
 	var source canonicalSourceManifest
+
 	if err := json.Unmarshal(data, &source); err != nil {
 		t.Fatalf("decode source manifest: %v", err)
 	}
+
 	if len(source.Files) != source.FileCount {
 		t.Fatalf("source file count=%d, manifest says %d", len(source.Files), source.FileCount)
 	}
@@ -252,7 +265,9 @@ func loadCanonicalPayloadManifest(t *testing.T, artifact canonicalPBOArtifact) c
 	path := filepath.Join(canonicalCorpusDir, filepath.FromSlash(artifact.PayloadManifest.Path))
 	data := readCorpusFile(t, path)
 	assertSHA256(t, data, artifact.PayloadManifest.SHA256, "payload manifest "+artifact.ID)
+
 	var payload canonicalPayloadManifest
+
 	if err := json.Unmarshal(data, &payload); err != nil {
 		t.Fatalf("decode payload manifest %s: %v", artifact.ID, err)
 	}
@@ -260,18 +275,21 @@ func loadCanonicalPayloadManifest(t *testing.T, artifact canonicalPBOArtifact) c
 	if payload.SchemaVersion != 1 || payload.Provenance != "ORIGINAL_VERIFIED" {
 		t.Fatalf("payload manifest %s has unsupported schema or provenance", artifact.ID)
 	}
+
 	if payload.SourcePBOSHA256 != artifact.SHA256 {
 		t.Fatalf(
 			"payload manifest %s is for PBO %s, want %s",
 			artifact.ID, payload.SourcePBOSHA256, artifact.SHA256,
 		)
 	}
+
 	if len(payload.Files) != payload.FileCount || payload.FileCount != artifact.EntryCount {
 		t.Fatalf(
 			"payload manifest %s file count=%d, want %d",
 			artifact.ID, payload.FileCount, artifact.EntryCount,
 		)
 	}
+
 	if got := canonicalSourceTreeSHA256(payload.Files); got != payload.TreeSHA256 {
 		t.Fatalf(
 			"payload manifest %s tree SHA-256=%s, want %s",
@@ -290,6 +308,7 @@ func canonicalSourceTreeSHA256(files []canonicalSourceFile) string {
 	}
 
 	digest := sha256.Sum256([]byte(strings.Join(rows, "\n")))
+
 	return hex.EncodeToString(digest[:])
 }
 
@@ -322,12 +341,14 @@ func verifyCanonicalPBO(t *testing.T, data []byte, artifact canonicalPBOArtifact
 	if len(data) < 21 || data[0] != 0 || binary.LittleEndian.Uint32(data[1:5]) != uint32(MimeHeader) {
 		t.Fatalf("PBO %s has an invalid Vers header", artifact.ID)
 	}
+
 	if !allZero(data[5:21]) {
 		t.Fatalf("PBO %s has non-zero Vers header fields", artifact.ID)
 	}
 
 	offset := 21
 	properties := make(map[string]string)
+
 	for {
 		key, next, err := readCanonicalCString(data, offset)
 		if err != nil {
@@ -335,6 +356,7 @@ func verifyCanonicalPBO(t *testing.T, data []byte, artifact canonicalPBOArtifact
 		}
 
 		offset = next
+
 		if key == "" {
 			break
 		}
@@ -357,8 +379,11 @@ func verifyCanonicalPBO(t *testing.T, data []byte, artifact canonicalPBOArtifact
 	}
 
 	dataStart := int64(0)
+
 	var payloadBytes int64
+
 	entryCount := 0
+
 	for {
 		name, next, err := readCanonicalCString(data, offset)
 		if err != nil {
@@ -372,12 +397,14 @@ func verifyCanonicalPBO(t *testing.T, data []byte, artifact canonicalPBOArtifact
 
 		fields := data[offset : offset+20]
 		offset += 20
+
 		if name == "" {
 			if !allZero(fields) {
 				t.Fatalf("PBO %s has a non-zero index terminator", artifact.ID)
 			}
 
 			dataStart = int64(offset)
+
 			break
 		}
 
@@ -412,12 +439,15 @@ func verifyCanonicalPBO(t *testing.T, data []byte, artifact canonicalPBOArtifact
 
 	computed := sha1.Sum(data[:payloadEnd]) //nolint:gosec // PBO trailer validation requires SHA-1.
 	stored := data[payloadEnd+1 : payloadEnd+21]
+
 	if got := hex.EncodeToString(stored); got != artifact.TrailerSHA1 {
 		t.Errorf("PBO %s stored SHA-1=%s, want %s", artifact.ID, got, artifact.TrailerSHA1)
 	}
+
 	if got := hex.EncodeToString(computed[:]); got != artifact.IndependentSHA1 {
 		t.Errorf("PBO %s computed SHA-1=%s, want independent=%s", artifact.ID, got, artifact.IndependentSHA1)
 	}
+
 	if !bytes.Equal(stored, computed[:]) {
 		t.Errorf("PBO %s stored trailer does not match independent SHA-1", artifact.ID)
 	}
@@ -466,11 +496,14 @@ func allZero(b []byte) bool {
 // recoverCanonicalSignatureHashes decodes all three RSA-SHA1 blocks from one original BI signature.
 func recoverCanonicalSignatureHashes(data []byte) (uint32, [3][20]byte, biPublicKey, error) {
 	var hashes [3][20]byte
+
 	r := canonicalBinaryReader{data: data}
+
 	key, blockSize, headerKey, headerExtra, tag, bits, exponent, err := r.readPublicKey()
 	if err != nil {
 		return 0, hashes, biPublicKey{}, err
 	}
+
 	if headerKey != 0x0206 || headerExtra != 0x2400 || tag != "RSA1" || bits%8 != 0 {
 		return 0, hashes, biPublicKey{}, errors.New("invalid embedded BI public key header")
 	}
@@ -490,6 +523,7 @@ func recoverCanonicalSignatureHashes(data []byte) (uint32, [3][20]byte, biPublic
 	key.Exponent = exponent
 
 	blocks := [3][]byte{}
+
 	blocks[0], err = r.readSignatureBlock(keyBytes)
 	if err != nil {
 		return 0, hashes, biPublicKey{}, err
@@ -509,6 +543,7 @@ func recoverCanonicalSignatureHashes(data []byte) (uint32, [3][20]byte, biPublic
 	if err != nil {
 		return 0, hashes, biPublicKey{}, err
 	}
+
 	if r.offset != len(data) {
 		return 0, hashes, biPublicKey{}, errors.New("trailing signature bytes")
 	}
@@ -526,7 +561,9 @@ func recoverCanonicalSignatureHashes(data []byte) (uint32, [3][20]byte, biPublic
 // parseCanonicalPublicKey reads one generated .bikey without using the bisign package.
 func parseCanonicalPublicKey(data []byte) (biPublicKey, error) {
 	var empty biPublicKey
+
 	r := canonicalBinaryReader{data: data}
+
 	key, blockSize, headerKey, headerExtra, tag, bits, exponent, err := r.readPublicKey()
 	if err != nil {
 		return empty, err
@@ -545,6 +582,7 @@ func parseCanonicalPublicKey(data []byte) (biPublicKey, error) {
 	if err != nil {
 		return empty, err
 	}
+
 	if r.offset != len(data) {
 		return empty, errors.New("trailing public key bytes")
 	}
@@ -564,12 +602,14 @@ type canonicalBinaryReader struct {
 // readPublicKey reads the BI public key header shared by .bikey and .bisign files.
 func (r *canonicalBinaryReader) readPublicKey() (biPublicKey, uint32, uint32, uint32, string, uint32, uint32, error) {
 	var key biPublicKey
+
 	name, err := r.readCString()
 	if err != nil {
 		return key, 0, 0, 0, "", 0, 0, err
 	}
 
 	key.Name = name
+
 	blockSize, err := r.readUint32()
 	if err != nil {
 		return key, 0, 0, 0, "", 0, 0, err
@@ -625,6 +665,7 @@ func (r *canonicalBinaryReader) readCString() (string, error) {
 	}
 
 	r.offset = next
+
 	return value, nil
 }
 
@@ -653,6 +694,7 @@ func (r *canonicalBinaryReader) take(size int) ([]byte, error) {
 // recoverSHA1 reverses the RSA public operation and validates PKCS#1 v1.5 SHA-1 padding.
 func recoverSHA1(block []byte, key biPublicKey) ([20]byte, error) {
 	var digest [20]byte
+
 	if key.Modulus == nil || key.Exponent < 3 {
 		return digest, errors.New("invalid RSA public key")
 	}
@@ -669,6 +711,7 @@ func recoverSHA1(block []byte, key biPublicKey) ([20]byte, error) {
 
 	encoded := make([]byte, len(block))
 	encodedInt.FillBytes(encoded)
+
 	if len(encoded) < 2 || encoded[0] != 0 || encoded[1] != 1 {
 		return digest, errors.New("invalid PKCS#1 block header")
 	}
@@ -677,6 +720,7 @@ func recoverSHA1(block []byte, key biPublicKey) ([20]byte, error) {
 	for separator < len(encoded) && encoded[separator] == 0xff {
 		separator++
 	}
+
 	if separator-2 < 8 || separator >= len(encoded) || encoded[separator] != 0 {
 		return digest, errors.New("invalid PKCS#1 padding")
 	}
@@ -688,6 +732,7 @@ func recoverSHA1(block []byte, key biPublicKey) ([20]byte, error) {
 	}
 
 	copy(digest[:], encoded[len(encoded)-len(digest):])
+
 	return digest, nil
 }
 
@@ -709,6 +754,7 @@ func assertDigest(t *testing.T, got [20]byte, want, name string) {
 	if err != nil {
 		t.Fatalf("decode %s: %v", name, err)
 	}
+
 	if !bytes.Equal(got[:], wantBytes) {
 		t.Errorf("%s=%x, want %s", name, got, want)
 	}

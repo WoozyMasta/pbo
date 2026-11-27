@@ -25,14 +25,18 @@ var inspectBenchSink int
 
 func BenchmarkInspectSelectQueryAndViewLargeIndex(b *testing.B) {
 	archive := buildInspectBenchArchive()
+
 	reader, err := pbo.NewReaderFromReaderAt(bytes.NewReader(archive), int64(len(archive)))
 	if err != nil {
 		b.Fatal(err)
 	}
+
 	defer func() { _ = reader.Close() }()
 
 	opts := inspect.Options{PathPrefix: inspectBenchPath(0)}
+
 	b.ReportAllocs()
+
 	for b.Loop() {
 		selection, err := inspect.Select(context.Background(), reader, opts)
 		if err != nil {
@@ -51,14 +55,18 @@ func BenchmarkInspectSelectQueryAndViewLargeIndex(b *testing.B) {
 func BenchmarkInspectSkipBlankOnlyHundredThousand(b *testing.B) {
 	payload := []byte("// generated comment\n")
 	archive := buildInspectArchive(100000, payload)
+
 	reader, err := pbo.NewReaderFromReaderAt(bytes.NewReader(archive), int64(len(archive)))
 	if err != nil {
 		b.Fatal(err)
 	}
+
 	defer func() { _ = reader.Close() }()
 
 	b.ReportAllocs()
+
 	var lastStats inspect.Statistics
+
 	for b.Loop() {
 		selection, err := inspect.Select(context.Background(), reader, inspect.Options{SkipBlankOnly: true})
 		if err != nil {
@@ -78,19 +86,24 @@ func BenchmarkInspectSkipBlankOnlyHundredThousand(b *testing.B) {
 
 func BenchmarkInspectMetadataOnlyHundredThousand(b *testing.B) {
 	archive := buildInspectArchive(100000, nil)
+
 	reader, err := pbo.NewReaderFromReaderAt(bytes.NewReader(archive), int64(len(archive)))
 	if err != nil {
 		b.Fatal(err)
 	}
+
 	defer func() { _ = reader.Close() }()
 
 	b.ReportAllocs()
+
 	var lastStats inspect.Statistics
+
 	for b.Loop() {
 		selection, err := inspect.Select(context.Background(), reader, inspect.Options{})
 		if err != nil {
 			b.Fatal(err)
 		}
+
 		lastStats = selection.Statistics()
 		inspectBenchSink = lastStats.Selected
 	}
@@ -104,22 +117,28 @@ func BenchmarkInspectMetadataOnlyHundredThousand(b *testing.B) {
 func BenchmarkInspectProbeMagicHundredThousand(b *testing.B) {
 	magic := append([]byte("\x89PNG\r\n\x1a\n"), bytes.Repeat([]byte{0}, 152)...)
 	archive := buildInspectArchive(100000, magic)
+
 	reader, err := pbo.NewReaderFromReaderAt(bytes.NewReader(archive), int64(len(archive)))
 	if err != nil {
 		b.Fatal(err)
 	}
+
 	defer func() { _ = reader.Close() }()
 
 	b.ReportAllocs()
 	b.SetBytes(100000 * int64(len(magic)))
 	b.ReportMetric(100000, "entries/op")
+
 	probeBytes := bimime.RequiredPrefix(inspectBenchPath(0), bimime.ProfileThorough)
+
 	var lastStats inspect.Statistics
+
 	for b.Loop() {
 		selection, err := inspect.Select(context.Background(), reader, inspect.Options{ProbeContentType: true})
 		if err != nil {
 			b.Fatal(err)
 		}
+
 		lastStats = selection.Statistics()
 		inspectBenchSink = lastStats.ByContent
 	}
@@ -131,23 +150,28 @@ func BenchmarkInspectProbeMagicHundredThousand(b *testing.B) {
 
 func BenchmarkInspectScanCompressedSmallHundredThousand(b *testing.B) {
 	decoded := []byte("// generated compressed comment\n")
+
 	packed, err := lzss.Compress(decoded, nil)
 	if err != nil {
 		b.Fatal(err)
 	}
 
 	archive := buildCompressedInspectArchive(100000, packed, len(decoded))
+
 	reader, err := pbo.NewReaderFromReaderAt(bytes.NewReader(archive), int64(len(archive)))
 	if err != nil {
 		b.Fatal(err)
 	}
+
 	defer func() { _ = reader.Close() }()
 
 	b.ReportAllocs()
 	b.ReportMetric(float64(100000*len(packed)), "packed-B/op")
 	b.ReportMetric(float64(100000*len(decoded)), "decoded-B/op")
 	b.ReportMetric(100000, "entries/op")
+
 	var lastStats inspect.Statistics
+
 	for b.Loop() {
 		selection, err := inspect.Select(context.Background(), reader, inspect.Options{
 			SkipBlankOnly:       true,
@@ -156,9 +180,11 @@ func BenchmarkInspectScanCompressedSmallHundredThousand(b *testing.B) {
 		if err != nil {
 			b.Fatal(err)
 		}
+
 		lastStats = selection.Statistics()
 		inspectBenchSink = lastStats.DecodedSmall
 	}
+
 	b.ReportMetric(float64(100000*len(packed)), "readbytes/op")
 	b.ReportMetric(float64(100000*len(decoded)), "decodedbytes/op")
 	b.ReportMetric(float64(100000), "entries/op")
@@ -174,6 +200,7 @@ func buildInspectBenchArchive() []byte {
 // buildInspectArchive creates an archive with repeated uncompressed payloads.
 func buildInspectArchive(entryCount int, payload []byte) []byte {
 	var archive bytes.Buffer
+
 	header := make([]byte, 21)
 	binary.LittleEndian.PutUint32(header[1:5], uint32(pbo.MimeHeader))
 	archive.Write(header)
@@ -182,13 +209,16 @@ func buildInspectArchive(entryCount int, payload []byte) []byte {
 	for index := range entryCount {
 		archive.WriteString(inspectBenchPath(index))
 		archive.WriteByte(0)
+
 		fields := make([]byte, 20)
 		//nolint:gosec // Benchmark payloads are small fixed fixtures.
 		binary.LittleEndian.PutUint32(fields[16:20], uint32(len(payload)))
 		archive.Write(fields)
 	}
+
 	archive.WriteByte(0)
 	archive.Write(make([]byte, 20))
+
 	for range entryCount {
 		archive.Write(payload)
 	}
@@ -199,13 +229,16 @@ func buildInspectArchive(entryCount int, payload []byte) []byte {
 // buildCompressedInspectArchive creates an archive with repeated Cprs entries.
 func buildCompressedInspectArchive(entryCount int, packed []byte, decodedSize int) []byte {
 	var archive bytes.Buffer
+
 	header := make([]byte, 21)
 	binary.LittleEndian.PutUint32(header[1:5], uint32(pbo.MimeHeader))
 	archive.Write(header)
 	archive.WriteByte(0)
+
 	for index := range entryCount {
 		archive.WriteString(inspectBenchPath(index))
 		archive.WriteByte(0)
+
 		fields := make([]byte, 20)
 		binary.LittleEndian.PutUint32(fields[0:4], uint32(pbo.MimeCompress))
 		//nolint:gosec // Benchmark payload is a fixed small fixture.
@@ -214,8 +247,10 @@ func buildCompressedInspectArchive(entryCount int, packed []byte, decodedSize in
 		binary.LittleEndian.PutUint32(fields[16:20], uint32(len(packed)))
 		archive.Write(fields)
 	}
+
 	archive.WriteByte(0)
 	archive.Write(make([]byte, 20))
+
 	for range entryCount {
 		archive.Write(packed)
 	}

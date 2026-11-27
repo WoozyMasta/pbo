@@ -34,6 +34,7 @@ func Select(ctx context.Context, reader *pbo.Reader, opts Options) (Selection, e
 	if reader == nil {
 		return Selection{}, pbo.ErrNilReader
 	}
+
 	if ctx == nil {
 		return Selection{}, ErrNilContext
 	}
@@ -41,6 +42,7 @@ func Select(ctx context.Context, reader *pbo.Reader, opts Options) (Selection, e
 	select {
 	case <-ctx.Done():
 		return Selection{}, ctx.Err()
+
 	default:
 	}
 
@@ -67,6 +69,7 @@ func Select(ctx context.Context, reader *pbo.Reader, opts Options) (Selection, e
 		select {
 		case <-ctx.Done():
 			return Selection{}, ctx.Err()
+
 		default:
 		}
 
@@ -95,6 +98,7 @@ func validateOptions(opts Options) (string, string, uint32, error) {
 		opts.MinEstimatedSize > opts.MaxEstimatedSize {
 		return "", "", 0, fmt.Errorf("%w: minimum estimated size exceeds maximum", ErrInvalidOptions)
 	}
+
 	if opts.MinStoredSize > 0 &&
 		opts.MaxStoredSize > 0 &&
 		opts.MinStoredSize > opts.MaxStoredSize {
@@ -105,6 +109,7 @@ func validateOptions(opts Options) (string, string, uint32, error) {
 	if opts.MaxBlankScanBytes > HardMaxBlankScanBytes {
 		return "", "", 0, fmt.Errorf("%w: blank scan limit exceeds hard cap", ErrInvalidOptions)
 	}
+
 	if opts.MaxCompressedScanBytes > HardMaxCompressedScanBytes ||
 		opts.MaxDecodedScanBytes > HardMaxDecodedScanBytes {
 		return "", "", 0, fmt.Errorf("%w: compressed scan limits exceed hard caps", ErrInvalidOptions)
@@ -117,9 +122,11 @@ func validateOptions(opts Options) (string, string, uint32, error) {
 		!opts.ProbeContentType {
 		return "", "", 0, fmt.Errorf("%w: binary filters require content probing", ErrInvalidOptions)
 	}
+
 	if opts.SkipDisallowedBinary && len(opts.AllowedBinaryTypes) == 0 {
 		return "", "", 0, fmt.Errorf("%w: SkipDisallowedBinary requires AllowedBinaryTypes", ErrInvalidOptions)
 	}
+
 	if !opts.SkipDisallowedBinary && len(opts.AllowedBinaryTypes) > 0 {
 		// A supplied allowlist is otherwise inert and could mislead callers into assuming it is enforced.
 		return "", "", 0, fmt.Errorf("%w: AllowedBinaryTypes requires SkipDisallowedBinary", ErrInvalidOptions)
@@ -150,6 +157,7 @@ func validateOptions(opts Options) (string, string, uint32, error) {
 	}
 
 	prefix := asciiLower(normalizedPrefix)
+
 	return prefix, prefix + "/", maxBlankScanBytes, nil
 }
 
@@ -161,6 +169,7 @@ func (s *selectionScanner) passesMetadataFilters(entry pbo.EntryInfo) bool {
 		// it does not infer anything from the path or content.
 		return false
 	}
+
 	if s.opts.SkipInvalidPaths && pbo.ValidateExtractPath(entry.Path) != nil {
 		// Unsafe paths are excluded only when requested;
 		// otherwise raw archive identity must be preserved.
@@ -174,9 +183,11 @@ func (s *selectionScanner) passesMetadataFilters(entry pbo.EntryInfo) bool {
 		if estimatedSize == 0 {
 			estimatedSize = entry.DataSize
 		}
+
 		if s.opts.MinEstimatedSize > 0 && estimatedSize < s.opts.MinEstimatedSize {
 			return false
 		}
+
 		if s.opts.MaxEstimatedSize > 0 && estimatedSize > s.opts.MaxEstimatedSize {
 			return false
 		}
@@ -185,6 +196,7 @@ func (s *selectionScanner) passesMetadataFilters(entry pbo.EntryInfo) bool {
 	if s.opts.MinStoredSize > 0 && entry.DataSize < s.opts.MinStoredSize {
 		return false
 	}
+
 	if s.opts.MaxStoredSize > 0 && entry.DataSize > s.opts.MaxStoredSize {
 		return false
 	}
@@ -205,16 +217,22 @@ func (s *selectionScanner) passesMetadataFilters(entry pbo.EntryInfo) bool {
 // processEntry runs payload checks in order and appends the record if retained.
 func (s *selectionScanner) processEntry(index int, entry pbo.EntryInfo) error {
 	compressed := entry.IsCompressed()
+
 	var knownPrefix []byte
+
 	diagnostic := probeDiagnostic{}
 	// Blank scanning and content probing can both report uncertainty for one entry; count it once.
 	unknownRecorded := false
 
 	if compressed {
 		// Blank and content scans need decoded script bytes, never the LZSS control stream.
-		var done bool
-		var err error
+		var (
+			done bool
+			err  error
+		)
+
 		knownPrefix, diagnostic, done, err = s.scanCompressed(index, entry)
+
 		if err != nil || done {
 			// scanCompressed appends entries it handled early (disabled, over budget, or decode failure).
 			return err
@@ -223,9 +241,13 @@ func (s *selectionScanner) processEntry(index int, entry pbo.EntryInfo) error {
 
 	if s.opts.SkipBlankOnly {
 		// A proven comment-only result can be discarded; incomplete or undecodable data stays selected.
-		var excluded bool
-		var err error
+		var (
+			excluded bool
+			err      error
+		)
+
 		knownPrefix, unknownRecorded, excluded, err = s.scanBlank(entry, compressed, knownPrefix, unknownRecorded)
+
 		if err != nil || excluded {
 			return err
 		}
@@ -233,16 +255,19 @@ func (s *selectionScanner) processEntry(index int, entry pbo.EntryInfo) error {
 
 	if s.opts.ProbeContentType {
 		var err error
+
 		diagnostic, _, err = s.probe(entry, compressed, knownPrefix, diagnostic, unknownRecorded)
 		if err != nil {
 			return err
 		}
+
 		if s.skipBinaryMatch(compressed, diagnostic) {
 			return nil
 		}
 	}
 
 	s.selection.appendEntry(index, entry, diagnostic)
+
 	return nil
 }
 
@@ -252,12 +277,14 @@ func (s *selectionScanner) scanCompressed(
 	entry pbo.EntryInfo,
 ) ([]byte, probeDiagnostic, bool, error) {
 	diagnostic := probeDiagnostic{}
+
 	if !s.opts.ScanCompressedSmall {
 		// Packed bytes are not source text; without opt-in decoding, keep the entry as Unknown.
 		if s.opts.SkipBlankOnly || s.opts.ProbeContentType {
 			s.selection.statistics.NotScannedCompressed++
 			s.selection.statistics.Unknown++
 		}
+
 		s.selection.appendEntry(index, entry, diagnostic)
 
 		return nil, diagnostic, true, nil
@@ -283,11 +310,13 @@ func (s *selectionScanner) scanCompressed(
 		s.selection.statistics.NotScannedCompressed++
 		s.selection.statistics.Unknown++
 		s.selection.appendEntry(index, entry, diagnostic)
+
 		return nil, diagnostic, true, nil
 	}
 
 	// Read the full bounded block because the decoder may need bytes beyond the content-probe prefix.
 	var err error
+
 	s.packedBuffer, err = readPackedPayload(s.reader, entry, s.packedBuffer)
 	if err != nil {
 		return nil, diagnostic, false, fmt.Errorf("read compressed payload for %q: %w", entry.Path, err)
@@ -307,9 +336,10 @@ func (s *selectionScanner) scanCompressed(
 	if cap(s.decodedBuffer) < decodedSize {
 		s.decodedBuffer = make([]byte, decodedSize)
 	}
-	s.decodedBuffer = s.decodedBuffer[:decodedSize]
-	consumed, decodeErr := lzss.DecompressInto(s.decodedBuffer, s.packedBuffer, nil)
 
+	s.decodedBuffer = s.decodedBuffer[:decodedSize]
+
+	consumed, decodeErr := lzss.DecompressInto(s.decodedBuffer, s.packedBuffer, nil)
 	if decodeErr != nil {
 		// A bad compression marker or damaged stream does not prove the entry is junk.
 		return s.retainRawFallback(index, entry, decodeErr)
@@ -330,6 +360,7 @@ func (s *selectionScanner) scanCompressed(
 	// #nosec G115 // consumed was checked against the uint32 packed size.
 	diagnostic.consumed = uint32(consumed)
 	s.selection.statistics.DecodedSmall++
+
 	if uint64(consumed) < uint64(entry.DataSize) {
 		s.selection.statistics.ConsumedLessStored++
 	}
@@ -359,6 +390,7 @@ func (s *selectionScanner) retainRawFallback(
 	if probeLimit == 0 {
 		probeLimit = DefaultMaxContentProbeBytes
 	}
+
 	if uint64(len(rawPrefix)) > uint64(probeLimit) {
 		rawPrefix = rawPrefix[:probeLimit]
 	}
@@ -373,6 +405,7 @@ func (s *selectionScanner) retainRawFallback(
 	}
 
 	s.selection.appendEntry(index, entry, diagnostic)
+
 	return nil, diagnostic, true, nil
 }
 
@@ -393,6 +426,7 @@ func (s *selectionScanner) scanBlank(
 		// do not classify a prefix as wholly blank.
 		s.selection.statistics.NotScannedSize++
 		s.recordUnknown(unknownRecorded)
+
 		unknownRecorded = true
 		scanAvailable = false
 		scanData = nil
@@ -401,11 +435,13 @@ func (s *selectionScanner) scanBlank(
 		// A partial read cannot prove that the rest of the file contains only comments.
 		s.selection.statistics.NotScannedSize++
 		s.recordUnknown(unknownRecorded)
+
 		unknownRecorded = true
 
 	case !compressed:
 		// Blank detection must see the complete payload, otherwise a later code token could be missed.
 		var err error
+
 		scanData, err = readBlankPayload(s.reader, entry, s.blankBuffer)
 		if err != nil {
 			return nil, unknownRecorded, false, fmt.Errorf("scan blank content for %q: %w", entry.Path, err)
@@ -421,6 +457,7 @@ func (s *selectionScanner) scanBlank(
 		case blankScanOnly:
 			// Only a complete, positively recognized whitespace/comment scan is safe to discard.
 			s.selection.statistics.BlankOnly++
+
 			return knownPrefix, unknownRecorded, true, nil
 
 		case blankScanHasContent:
@@ -430,6 +467,7 @@ func (s *selectionScanner) scanBlank(
 		case blankScanUnknown:
 			// Malformed encoding, binary controls, or unterminated comments are uncertainty, not proof of junk.
 			s.recordUnknown(unknownRecorded)
+
 			unknownRecorded = true
 		}
 	}
@@ -458,6 +496,7 @@ func (s *selectionScanner) probe(
 	}
 
 	var diagnostic probeDiagnostic
+
 	if compressed {
 		// Classify the decoded script bytes already in memory;
 		// rereading the packed stream would classify the compression format instead of the file content.
@@ -468,6 +507,7 @@ func (s *selectionScanner) probe(
 		// A prior blank scan may already have read the whole payload;
 		// pass it through to avoid a second I/O pass.
 		var err error
+
 		diagnostic, s.probeBuffer, err = probeEntry(
 			s.reader, entry, s.probeBuffer, maxProbeBytes, knownPrefix,
 		)
@@ -477,6 +517,7 @@ func (s *selectionScanner) probe(
 	}
 
 	s.selection.recordProbe(diagnostic)
+
 	if !hasContentEvidence(diagnostic.result.ByContent) && !unknownRecorded {
 		// A path match or incomplete probe is not enough to prove the file's content type.
 		s.selection.statistics.Unknown++
@@ -497,6 +538,7 @@ func (s *selectionScanner) skipBinaryMatch(compressed bool, diagnostic probeDiag
 		!hasContentEvidence(diagnostic.result.ByContent) {
 		// Exclude only a complete probe with binary controls and no recognized content type.
 		s.selection.statistics.UnknownBinary++
+
 		return true
 	}
 
@@ -512,6 +554,7 @@ func (s *selectionScanner) skipBinaryMatch(compressed bool, diagnostic probeDiag
 		// This policy targets known binary payloads only;
 		// text and unregistered types remain selected.
 		s.selection.statistics.DisallowedBinary++
+
 		return true
 	}
 
@@ -533,6 +576,7 @@ func readBlankPayload(reader *pbo.Reader, entry pbo.EntryInfo, buffer []byte) ([
 	if cap(buffer) < needed {
 		buffer = make([]byte, needed)
 	}
+
 	buffer = buffer[:needed]
 
 	stream, err := reader.OpenEntryInfo(entry)
@@ -542,13 +586,16 @@ func readBlankPayload(reader *pbo.Reader, entry pbo.EntryInfo, buffer []byte) ([
 
 	read, readErr := io.ReadFull(stream, buffer)
 	closeErr := stream.Close()
+
 	if readErr != nil {
 		// A short read cannot prove the unseen tail is comment-only, so propagate it instead of excluding.
 		return nil, readErr
 	}
+
 	if read != needed {
 		return nil, io.ErrUnexpectedEOF
 	}
+
 	if closeErr != nil {
 		// Do not return a successful classification if the underlying entry stream failed to close cleanly.
 		return nil, closeErr

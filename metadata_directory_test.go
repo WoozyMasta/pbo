@@ -20,6 +20,7 @@ func TestDirectoryMetadataRoundTripAndPriority(t *testing.T) {
 	if err := WriteDirectoryMetadata(missingDir, Metadata{}); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("WriteDirectoryMetadata(missing) error = %v, want fs.ErrNotExist", err)
 	}
+
 	if _, err := os.Stat(missingDir); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("writer created missing directory: stat error = %v", err)
 	}
@@ -33,9 +34,11 @@ func TestDirectoryMetadataRoundTripAndPriority(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if string(data) != "{\n  \"prefix\": \"\",\n  \"fs_shadowing\": false\n}\n" {
 		t.Fatalf("minimal JSON = %q", data)
 	}
+
 	got, err := ReadDirectoryMetadata(dir)
 	if err != nil || got != (Metadata{}) {
 		t.Fatalf("ReadDirectoryMetadata() = %+v, %v; want zero value", got, err)
@@ -50,6 +53,7 @@ func TestDirectoryMetadataRoundTripAndPriority(t *testing.T) {
 	if err := WriteDirectoryMetadata(dir, want); err != nil {
 		t.Fatalf("WriteDirectoryMetadata(full): %v", err)
 	}
+
 	got, err = ReadDirectoryMetadata(dir)
 	if err != nil || got != want {
 		t.Fatalf("ReadDirectoryMetadata() = %+v, %v; want %+v", got, err, want)
@@ -58,9 +62,11 @@ func TestDirectoryMetadataRoundTripAndPriority(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "pbo.json"), []byte("invalid"), 0o600); err != nil {
 		t.Fatal(err)
 	}
+
 	if err := os.WriteFile(filepath.Join(dir, "$PBOPREFIX$"), []byte("other"), 0o600); err != nil {
 		t.Fatal(err)
 	}
+
 	got, err = ReadDirectoryMetadata(dir)
 	if err != nil || got != want {
 		t.Fatalf("owned metadata priority = %+v, %v; want %+v", got, err, want)
@@ -123,6 +129,7 @@ func TestReadDirectoryMetadataPBOManager(t *testing.T) {
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
+
 			dir := t.TempDir()
 			if err := os.WriteFile(filepath.Join(dir, "pbo.json"), []byte(tc.data), 0o600); err != nil {
 				t.Fatal(err)
@@ -140,6 +147,7 @@ func TestReadDirectoryMetadataPBOManager(t *testing.T) {
 				if !errors.Is(err, ErrInvalidMetadata) {
 					t.Fatalf("ReadDirectoryMetadata() error = %v, want ErrInvalidMetadata", err)
 				}
+
 				return
 			}
 
@@ -164,6 +172,7 @@ func TestReadDirectoryMetadataLegacyFiles(t *testing.T) {
 		"$PBOPRODUCT$":   "DayZ Product",
 		"pboproduct.txt": "DayZ Product",
 	}
+
 	for name, value := range files {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(value), 0o600); err != nil {
 			t.Fatal(err)
@@ -176,6 +185,7 @@ func TestReadDirectoryMetadataLegacyFiles(t *testing.T) {
 		Version: "1.2.3",
 		Product: "DayZ Product",
 	}
+
 	if err != nil || got != want {
 		t.Fatalf("ReadDirectoryMetadata() = %+v, %v; want %+v", got, err, want)
 	}
@@ -183,6 +193,7 @@ func TestReadDirectoryMetadataLegacyFiles(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "$prefix$"), []byte("conflict"), 0o600); err != nil {
 		t.Fatal(err)
 	}
+
 	if _, err := ReadDirectoryMetadata(dir); !errors.Is(err, ErrMetadataConflict) {
 		t.Fatalf("conflicting aliases error = %v, want ErrMetadataConflict", err)
 	}
@@ -199,9 +210,11 @@ func TestDirectoryMetadataRejectsInvalidInputAndMissingSources(t *testing.T) {
 
 	base := t.TempDir()
 	dir := filepath.Join(base, "root")
+
 	if err := os.Mkdir(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
+
 	if err := os.Mkdir(filepath.Join(dir, "nested"), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -210,9 +223,11 @@ func TestDirectoryMetadataRejectsInvalidInputAndMissingSources(t *testing.T) {
 	if err := os.WriteFile(nestedPrefix, []byte("nested"), 0o600); err != nil {
 		t.Fatal(err)
 	}
+
 	if err := os.WriteFile(filepath.Join(base, "$PBOPREFIX$"), []byte("parent"), 0o600); err != nil {
 		t.Fatal(err)
 	}
+
 	if _, err := ReadDirectoryMetadata(dir); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("recursive metadata lookup error = %v, want fs.ErrNotExist", err)
 	}
@@ -248,11 +263,14 @@ func TestDirectoryMetadataRejectsInvalidInputAndMissingSources(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
+
 			current := t.TempDir()
 			metadataPath := filepath.Join(current, directoryMetadataFile)
+
 			if err := os.WriteFile(metadataPath, []byte(tc.data), 0o600); err != nil {
 				t.Fatal(err)
 			}
+
 			if _, err := ReadDirectoryMetadata(current); !errors.Is(err, ErrInvalidMetadata) {
 				t.Fatalf("invalid JSON error = %v, want ErrInvalidMetadata", err)
 			}
@@ -263,6 +281,7 @@ func TestDirectoryMetadataRejectsInvalidInputAndMissingSources(t *testing.T) {
 	if _, err := marshalDirectoryMetadata(invalidPrefix); !errors.Is(err, ErrInvalidMetadata) {
 		t.Fatalf("NUL metadata error = %v, want ErrInvalidMetadata", err)
 	}
+
 	invalidVersion := Metadata{Version: string([]byte{0xff})}
 	if _, err := marshalDirectoryMetadata(invalidVersion); !errors.Is(err, ErrInvalidMetadata) {
 		t.Fatalf("invalid UTF-8 metadata error = %v, want ErrInvalidMetadata", err)
@@ -272,6 +291,7 @@ func TestDirectoryMetadataRejectsInvalidInputAndMissingSources(t *testing.T) {
 // TestDirectoryMetadataFilesAndSafeWrite checks recognized names and safe publication.
 func TestDirectoryMetadataFilesAndSafeWrite(t *testing.T) {
 	t.Parallel()
+
 	if asciiEqualFold("\u00e9x", "\u00eax") {
 		t.Fatal("asciiEqualFold ignored differing UTF-8 continuation bytes")
 	}
@@ -336,18 +356,22 @@ func TestDirectoryMetadataFilesAndSafeWrite(t *testing.T) {
 
 	variantDir := t.TempDir()
 	variantPath := filepath.Join(variantDir, ".PBO.JSON")
+
 	if err := os.WriteFile(variantPath, []byte(`{"prefix":"case"}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
+
 	if got, err := ReadDirectoryMetadata(variantDir); err != nil || got.Prefix != "case" {
 		t.Fatalf("ReadDirectoryMetadata(case variant) = %+v, %v", got, err)
 	}
 
 	dir := t.TempDir()
 	thirdPartyPath := filepath.Join(dir, "pbo.json")
+
 	if err := os.WriteFile(thirdPartyPath, []byte("keep third-party data"), 0o600); err != nil {
 		t.Fatal(err)
 	}
+
 	if err := WriteDirectoryMetadata(dir, Metadata{Prefix: "updated"}); err != nil {
 		t.Fatalf("WriteDirectoryMetadata: %v", err)
 	}
@@ -376,9 +400,11 @@ func TestDirectoryMetadataFilesAndSafeWrite(t *testing.T) {
 	if err := os.Mkdir(filepath.Join(invalidDir, directoryMetadataFile), 0o700); err != nil {
 		t.Fatal(err)
 	}
+
 	if _, err := ReadDirectoryMetadata(invalidDir); !errors.Is(err, ErrInvalidMetadata) {
 		t.Fatalf("directory metadata read error = %v, want ErrInvalidMetadata", err)
 	}
+
 	if err := WriteDirectoryMetadata(invalidDir, Metadata{}); !errors.Is(err, ErrInvalidMetadata) {
 		t.Fatalf("directory metadata write error = %v, want ErrInvalidMetadata", err)
 	}
@@ -392,6 +418,7 @@ func TestDirectoryMetadataFilesAndSafeWrite(t *testing.T) {
 	if err := os.Symlink(target, filepath.Join(symlinkDir, directoryMetadataFile)); err != nil {
 		t.Skipf("symlink creation is unavailable: %v", err)
 	}
+
 	if _, err := ReadDirectoryMetadata(symlinkDir); !errors.Is(err, ErrInvalidMetadata) {
 		t.Fatalf("symlink metadata read error = %v, want ErrInvalidMetadata", err)
 	}
@@ -400,6 +427,7 @@ func TestDirectoryMetadataFilesAndSafeWrite(t *testing.T) {
 	if err := WriteDirectoryMetadata(symlinkDir, insideMetadata); !errors.Is(err, ErrInvalidMetadata) {
 		t.Fatalf("symlink metadata write error = %v, want ErrInvalidMetadata", err)
 	}
+
 	if got, err := os.ReadFile(target); err != nil || string(got) != "external" {
 		t.Fatalf("symlink target = %q, %v; want unchanged", got, err)
 	}
@@ -415,6 +443,7 @@ func TestDirectoryMetadataFilesAndSafeWrite(t *testing.T) {
 		}
 
 		caseVariants := 0
+
 		for _, entry := range entries {
 			if asciiEqualFold(entry.Name(), directoryMetadataFile) {
 				caseVariants++
@@ -424,9 +453,11 @@ func TestDirectoryMetadataFilesAndSafeWrite(t *testing.T) {
 		if caseVariants < 2 {
 			t.Skip("filesystem does not preserve distinct case-variant filenames")
 		}
+
 		if _, err := ReadDirectoryMetadata(dir); !errors.Is(err, ErrMetadataConflict) {
 			t.Fatalf("case-variant read error = %v, want ErrMetadataConflict", err)
 		}
+
 		if err := WriteDirectoryMetadata(dir, Metadata{}); !errors.Is(err, ErrMetadataConflict) {
 			t.Fatalf("case-variant write error = %v, want ErrMetadataConflict", err)
 		}

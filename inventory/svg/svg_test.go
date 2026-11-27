@@ -22,6 +22,7 @@ func TestWriteSVG(t *testing.T) {
 	t.Parallel()
 
 	var tree inventory.Tree
+
 	tree.Add("DayZ | AppID 221100", inventory.Catalog{
 		Archives: []inventory.Archive{
 			{
@@ -52,11 +53,13 @@ func TestWriteSVG(t *testing.T) {
 	})
 
 	var output bytes.Buffer
+
 	if err := svg.WriteSVG(&output, &tree, svg.Options{}); err != nil {
 		t.Fatal(err)
 	}
 
 	var document any
+
 	if err := xml.Unmarshal(output.Bytes(), &document); err != nil {
 		t.Fatalf("invalid SVG XML: %v", err)
 	}
@@ -83,9 +86,11 @@ func TestWriteSVG(t *testing.T) {
 	}
 
 	output.Reset()
+
 	if err := svg.WriteSVG(&output, &tree, svg.Options{Prefix: `dz\game`}); err != nil {
 		t.Fatal(err)
 	}
+
 	if !strings.Contains(output.String(), "DZ/Game [2 PBO]") {
 		t.Fatal("case-insensitive subtree rendering did not select DZ/Game")
 	}
@@ -96,6 +101,7 @@ func TestWriteSVGAudit(t *testing.T) {
 	t.Parallel()
 
 	var tree inventory.Tree
+
 	tree.Add("DayZ | AppID 221100", inventory.Catalog{
 		Archives: []inventory.Archive{
 			{
@@ -136,6 +142,7 @@ func TestWriteSVGAudit(t *testing.T) {
 	})
 
 	var output bytes.Buffer
+
 	if err := svg.WriteSVG(&output, &tree, svg.Options{}); err != nil {
 		t.Fatal(err)
 	}
@@ -163,6 +170,7 @@ func TestWriteSVGErrors(t *testing.T) {
 	t.Parallel()
 
 	var tree inventory.Tree
+
 	tests := []struct {
 		name string
 		w    io.Writer
@@ -187,9 +195,11 @@ func TestWriteSVGErrors(t *testing.T) {
 			want: io.ErrClosedPipe,
 		},
 	}
+
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
+
 			if err := svg.WriteSVG(test.w, &tree, test.opts); !errors.Is(err, test.want) {
 				t.Fatalf("WriteSVG error = %v, want %v", err, test.want)
 			}

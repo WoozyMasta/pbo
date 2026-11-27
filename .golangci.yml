@@ -27,6 +27,7 @@ linters:
     - whitespace
     - staticcheck
     - goheader
+    - wsl_v5
 
   exclusions:
     generated: lax
@@ -58,6 +59,18 @@ linters:
     lll:
       line-length: 120
       tab-width: 4
+
+    wsl_v5:
+      default: all
+      allow-first-in-block: true
+      allow-whole-block: false
+      branch-max-lines: 1
+      case-max-lines: 1
+      cuddle-max-statements: 1
+      disable:
+        - assign-exclusive
+        - assign-expr
+        - inc-dec
 
 issues:
   max-issues-per-linter: 0

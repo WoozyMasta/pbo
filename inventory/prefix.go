@@ -56,10 +56,12 @@ type prefixChild struct {
 // For case variants, the first spelling in catalog order is displayed.
 func (catalog Catalog) PrefixTree() *PrefixNode {
 	var tree Tree
+
 	tree.Add("", catalog)
 
 	// Keep the standalone tree independent of the merge indexes.
 	root := tree.root
+
 	return &root
 }
 
@@ -69,20 +71,26 @@ func (tree *Tree) Add(source string, catalog Catalog) {
 	if len(catalog.Archives) == 0 {
 		return
 	}
+
 	if tree.nodes == nil {
 		tree.nodes = make(map[prefixChild]*PrefixNode)
 	}
 
 	changedParents := make(map[*PrefixNode]struct{})
+
 	for _, archive := range catalog.Archives {
 		size := uint64(max(archive.SizeBytes, 0))
 		ebo := archive.Kind == KindEBO
+
 		if source != "" {
 			archive.Source = source
 		}
+
 		tree.root.countArchive(size, archive.FSShadowing, ebo)
+
 		if archive.Prefix == "" {
 			tree.root.Archives = append(tree.root.Archives, archive)
+
 			continue
 		}
 
@@ -99,6 +107,7 @@ func (tree *Tree) Add(source string, catalog Catalog) {
 			}
 
 			child.countArchive(size, archive.FSShadowing, ebo)
+
 			node = child
 		}
 
@@ -123,6 +132,7 @@ func (node *PrefixNode) countArchive(size uint64, shadowing, ebo bool) {
 	} else {
 		node.PBOCount++
 	}
+
 	if shadowing {
 		node.FSShadowingCount++
 	}

@@ -34,10 +34,12 @@ func TestPackAndHash_ReturnsPreTrailerHashes(t *testing.T) {
 			t.Parallel()
 
 			outPath := filepath.Join(t.TempDir(), "out.pbo")
+
 			f, err := os.OpenFile(outPath, os.O_RDWR|os.O_CREATE|os.O_TRUNC, 0o600)
 			if err != nil {
 				t.Fatalf("create file: %v", err)
 			}
+
 			defer func() { _ = f.Close() }()
 
 			_, hsPack, err := PackAndHash(context.Background(), f, inputs, PackOptions{
@@ -67,6 +69,7 @@ func TestPackAndHash_ReturnsPreTrailerHashes(t *testing.T) {
 			if got := sha1.Sum(packed); !bytes.Equal(hsPack.Hash1[:], got[:]) {
 				t.Fatalf("PackAndHash hash1=%x, want pre-trailer hash %x", hsPack.Hash1, got)
 			}
+
 			if _, err := ComputeHashSet(
 				outPath, SignVersionV3, gameType,
 			); !errors.Is(err, ErrTrailerTooShort) {
@@ -77,6 +80,7 @@ func TestPackAndHash_ReturnsPreTrailerHashes(t *testing.T) {
 			if _, err := f.WriteAt(trailer, info.Size()); err != nil {
 				t.Fatalf("append trailer: %v", err)
 			}
+
 			if err := f.Sync(); err != nil {
 				t.Fatalf("sync trailer: %v", err)
 			}
@@ -85,6 +89,7 @@ func TestPackAndHash_ReturnsPreTrailerHashes(t *testing.T) {
 			if err != nil {
 				t.Fatalf("ComputeHashSet after trailer: %v", err)
 			}
+
 			if hsPack != hsFile {
 				t.Fatalf("hash mismatch after trailer:\nPackAndHash=%x\nComputeHashSet=%x", hsPack, hsFile)
 			}
@@ -111,6 +116,7 @@ func TestPackAndHashFile_MatchesComputeHashSet(t *testing.T) {
 			t.Parallel()
 
 			outPath := filepath.Join(t.TempDir(), "out.pbo")
+
 			_, hsPack, err := PackAndHashFile(context.Background(), outPath, inputs, PackOptions{
 				Compress:      true,
 				CompressRules: includeRules("*.txt"),
@@ -136,6 +142,7 @@ func TestPackWithoutTrailerRemainsValidButCannotBeSigned(t *testing.T) {
 	t.Parallel()
 
 	path := filepath.Join(t.TempDir(), "plain.pbo")
+
 	f, err := os.Create(path)
 	if err != nil {
 		t.Fatalf("create output: %v", err)
@@ -150,8 +157,10 @@ func TestPackWithoutTrailerRemainsValidButCannotBeSigned(t *testing.T) {
 	}}
 	if _, err := Pack(context.Background(), f, input, PackOptions{}); err != nil {
 		_ = f.Close()
+
 		t.Fatalf("Pack: %v", err)
 	}
+
 	if err := f.Close(); err != nil {
 		t.Fatalf("close output: %v", err)
 	}
@@ -160,13 +169,17 @@ func TestPackWithoutTrailerRemainsValidButCannotBeSigned(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Open packed PBO: %v", err)
 	}
+
 	if _, ok := r.SHA1Trailer(); ok {
 		_ = r.Close()
+
 		t.Fatal("Pack output unexpectedly has a SHA1 trailer")
 	}
+
 	if err := r.Close(); err != nil {
 		t.Fatalf("close reader: %v", err)
 	}
+
 	if _, err := ComputeHashSet(
 		path, SignVersionV3, GameTypeDayZ,
 	); !errors.Is(err, ErrTrailerTooShort) {
@@ -241,10 +254,12 @@ func (m *memWriteSeeker) Write(p []byte) (int, error) {
 	if end > int64(len(m.buf)) {
 		next := make([]byte, end)
 		copy(next, m.buf)
+
 		m.buf = next
 	}
 
 	copy(m.buf[m.off:end], p)
+
 	m.off = end
 
 	return len(p), nil
@@ -252,13 +267,17 @@ func (m *memWriteSeeker) Write(p []byte) (int, error) {
 
 func (m *memWriteSeeker) Seek(offset int64, whence int) (int64, error) {
 	var next int64
+
 	switch whence {
 	case io.SeekStart:
 		next = offset
+
 	case io.SeekCurrent:
 		next = m.off + offset
+
 	case io.SeekEnd:
 		next = int64(len(m.buf)) + offset
+
 	default:
 		return 0, errors.New("invalid whence")
 	}
@@ -268,5 +287,6 @@ func (m *memWriteSeeker) Seek(offset int64, whence int) (int64, error) {
 	}
 
 	m.off = next
+
 	return m.off, nil
 }

@@ -45,6 +45,7 @@ func ReadDirectoryMetadata(dir string) (Metadata, error) {
 	if err != nil {
 		return Metadata{}, fmt.Errorf("open metadata directory %q: %w", dir, err)
 	}
+
 	defer func() { _ = root.Close() }()
 
 	entries, err := readMetadataDirectoryEntries(root)
@@ -86,6 +87,7 @@ func ReadDirectoryMetadata(dir string) (Metadata, error) {
 		if err != nil {
 			return Metadata{}, fmt.Errorf("read %q: %w", managerFile, err)
 		}
+
 		if found {
 			return metadata, nil
 		}
@@ -95,6 +97,7 @@ func ReadDirectoryMetadata(dir string) (Metadata, error) {
 	if err != nil {
 		return Metadata{}, err
 	}
+
 	if !found {
 		return Metadata{}, fmt.Errorf("read metadata from %q: %w", dir, fs.ErrNotExist)
 	}
@@ -114,6 +117,7 @@ func WriteDirectoryMetadata(dir string, metadata Metadata) error {
 	if err != nil {
 		return fmt.Errorf("open metadata directory %q: %w", dir, err)
 	}
+
 	defer func() { _ = root.Close() }()
 
 	return writeDirectoryMetadataToRoot(root, data, false)
@@ -133,6 +137,7 @@ func IsMetadataFile(name string) bool {
 // selectMetadataFile returns the sole case-insensitive match for one JSON format.
 func selectMetadataFile(entries []os.DirEntry, expected string) (string, error) {
 	var match string
+
 	for _, entry := range entries {
 		if !asciiEqualFold(entry.Name(), expected) {
 			continue
@@ -160,9 +165,11 @@ func readMetadataDirectoryEntries(root *os.Root) ([]os.DirEntry, error) {
 
 	entries, readErr := directory.ReadDir(-1)
 	closeErr := directory.Close()
+
 	if readErr != nil {
 		return nil, fmt.Errorf("read metadata directory: %w", readErr)
 	}
+
 	if closeErr != nil {
 		return nil, fmt.Errorf("close metadata directory: %w", closeErr)
 	}
@@ -176,9 +183,11 @@ func readMetadataFile(root *os.Root, name string) ([]byte, error) {
 	if err != nil {
 		return nil, fmt.Errorf("stat metadata file %q: %w", name, err)
 	}
+
 	if !info.Mode().IsRegular() {
 		return nil, fmt.Errorf("metadata file %q is not a regular file: %w", name, ErrInvalidMetadata)
 	}
+
 	if info.Size() > maxDirectoryMetadataBytes {
 		return nil, fmt.Errorf(
 			"metadata file %q exceeds %d bytes: %w",
@@ -202,6 +211,7 @@ func readMetadataFile(root *os.Root, name string) ([]byte, error) {
 	if err != nil {
 		return nil, fmt.Errorf("stat opened metadata file %q: %w", name, err)
 	}
+
 	if !openedInfo.Mode().IsRegular() {
 		return nil, fmt.Errorf("metadata file %q is not a regular file: %w", name, ErrInvalidMetadata)
 	}
@@ -210,6 +220,7 @@ func readMetadataFile(root *os.Root, name string) ([]byte, error) {
 	if err != nil {
 		return nil, fmt.Errorf("read metadata file %q: %w", name, err)
 	}
+
 	if int64(len(data)) > maxDirectoryMetadataBytes {
 		return nil, fmt.Errorf(
 			"metadata file %q exceeds %d bytes: %w",
@@ -222,6 +233,7 @@ func readMetadataFile(root *os.Root, name string) ([]byte, error) {
 	}
 
 	closed = true
+
 	return data, nil
 }
 
@@ -265,15 +277,19 @@ func parseDirectoryMetadataJSON(data []byte) (Metadata, error) {
 	}
 
 	var fields map[string]json.RawMessage
+
 	if err := json.Unmarshal(data, &fields); err != nil {
 		return Metadata{}, fmt.Errorf("decode metadata JSON: %w: %w", ErrInvalidMetadata, err)
 	}
+
 	if fields == nil {
 		return Metadata{}, fmt.Errorf("metadata JSON must be an object: %w", ErrInvalidMetadata)
 	}
 
 	var metadata Metadata
+
 	known := 0
+
 	for _, field := range []struct {
 		name   string
 		target *string
@@ -297,6 +313,7 @@ func parseDirectoryMetadataJSON(data []byte) (Metadata, error) {
 		}
 
 		known++
+
 		value, err := decodeMetadataString(raw)
 		if err != nil {
 			return Metadata{}, fmt.Errorf("field %q: %w", field.name, err)
@@ -307,7 +324,9 @@ func parseDirectoryMetadataJSON(data []byte) (Metadata, error) {
 
 	if raw, ok := fields["fs_shadowing"]; ok {
 		known++
+
 		var value *bool
+
 		if err := json.Unmarshal(raw, &value); err != nil || value == nil {
 			return Metadata{}, fmt.Errorf("field fs_shadowing must be a boolean: %w", ErrInvalidMetadata)
 		}
@@ -329,6 +348,7 @@ func parseDirectoryMetadataJSON(data []byte) (Metadata, error) {
 // decodeMetadataString rejects null and every non-string JSON value.
 func decodeMetadataString(raw json.RawMessage) (string, error) {
 	var value *string
+
 	if err := json.Unmarshal(raw, &value); err != nil || value == nil {
 		return "", fmt.Errorf("metadata value must be a string: %w", ErrInvalidMetadata)
 	}
@@ -345,12 +365,15 @@ func asciiEqualFold(left, right string) bool {
 	for i := 0; i < len(left); i++ {
 		leftChar := left[i]
 		rightChar := right[i]
+
 		if leftChar >= 'A' && leftChar <= 'Z' {
 			leftChar += 'a' - 'A'
 		}
+
 		if rightChar >= 'A' && rightChar <= 'Z' {
 			rightChar += 'a' - 'A'
 		}
+
 		if leftChar != rightChar {
 			return false
 		}
@@ -367,6 +390,7 @@ func validateMetadataDestination(root *os.Root, createOnly bool) error {
 	}
 
 	var match string
+
 	for _, entry := range entries {
 		if !asciiEqualFold(entry.Name(), directoryMetadataFile) {
 			continue
@@ -375,12 +399,14 @@ func validateMetadataDestination(root *os.Root, createOnly bool) error {
 		if match != "" {
 			return fmt.Errorf("metadata files %q and %q: %w", match, entry.Name(), ErrMetadataConflict)
 		}
+
 		match = entry.Name()
 	}
 
 	if match == "" {
 		return nil
 	}
+
 	if match != directoryMetadataFile {
 		return fmt.Errorf("metadata filename %q is not canonical: %w", match, ErrMetadataConflict)
 	}
@@ -389,9 +415,11 @@ func validateMetadataDestination(root *os.Root, createOnly bool) error {
 	if err != nil {
 		return fmt.Errorf("stat existing metadata file %q: %w", match, err)
 	}
+
 	if !info.Mode().IsRegular() {
 		return fmt.Errorf("existing metadata path %q is not a regular file: %w", match, ErrInvalidMetadata)
 	}
+
 	if createOnly {
 		return fmt.Errorf("metadata file %q already exists: %w", match, fs.ErrExist)
 	}
@@ -409,6 +437,7 @@ func writeDirectoryMetadataToRoot(root *os.Root, data []byte, createOnly bool) e
 	if err != nil {
 		return fmt.Errorf("create metadata temporary file: %w", err)
 	}
+
 	defer func() {
 		_ = root.Remove(tempName)
 	}()
@@ -417,10 +446,13 @@ func writeDirectoryMetadataToRoot(root *os.Root, data []byte, createOnly bool) e
 	if err == nil && written != len(data) {
 		err = io.ErrShortWrite
 	}
+
 	if err != nil {
 		_ = file.Close()
+
 		return fmt.Errorf("write metadata temporary file: %w", err)
 	}
+
 	if err := file.Close(); err != nil {
 		return fmt.Errorf("close metadata temporary file: %w", err)
 	}
@@ -429,10 +461,12 @@ func writeDirectoryMetadataToRoot(root *os.Root, data []byte, createOnly bool) e
 	if err := validateMetadataDestination(root, createOnly); err != nil {
 		return err
 	}
+
 	if createOnly {
 		if err := root.Link(tempName, directoryMetadataFile); err != nil {
 			return fmt.Errorf("install metadata file: %w", err)
 		}
+
 		return nil
 	}
 
@@ -446,16 +480,19 @@ func writeDirectoryMetadataToRoot(root *os.Root, data []byte, createOnly bool) e
 // createMetadataTemp creates a unique temporary file beneath the destination root.
 func createMetadataTemp(root *os.Root) (string, *os.File, error) {
 	var suffix [16]byte
+
 	for range 8 {
 		if _, err := rand.Read(suffix[:]); err != nil {
 			return "", nil, err
 		}
 
 		name := ".pbo-metadata-" + hex.EncodeToString(suffix[:]) + ".tmp"
+
 		file, err := root.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 		if err == nil {
 			return name, file, nil
 		}
+
 		if !errors.Is(err, fs.ErrExist) {
 			return "", nil, err
 		}

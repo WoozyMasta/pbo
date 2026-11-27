@@ -20,13 +20,16 @@ func TestSanitizePathSegment(t *testing.T) {
 	t.Parallel()
 
 	longName := strings.Repeat("a", 400)
+
 	gotLong, err := sanitizePathSegment(longName)
 	if err != nil {
 		t.Fatalf("sanitizePathSegment(long): %v", err)
 	}
+
 	if len(gotLong) > maxSanitizedSegmentLen {
 		t.Fatalf("len(long)=%d, want <= %d", len(gotLong), maxSanitizedSegmentLen)
 	}
+
 	if gotLong == longName {
 		t.Fatal("long segment was not shortened")
 	}
@@ -63,6 +66,7 @@ func TestSanitizePathSegment(t *testing.T) {
 		if err != nil {
 			t.Fatalf("sanitizePathSegment(%q): %v", tc.in, err)
 		}
+
 		if got != tc.want {
 			t.Fatalf("sanitizePathSegment(%q)=%q, want %q", tc.in, got, tc.want)
 		}
@@ -87,6 +91,7 @@ func TestSanitizePathPreservesNumericVersionComponents(t *testing.T) {
 			if err != nil {
 				t.Fatalf("SanitizePath(%q): %v", path, err)
 			}
+
 			if got != path {
 				t.Fatalf("SanitizePath(%q)=%q, want unchanged path", path, got)
 			}
@@ -130,9 +135,11 @@ func TestSanitizeEntryInfoPathsCollision(t *testing.T) {
 	if err != nil {
 		t.Fatalf("sanitizeEntryInfoPaths: %v", err)
 	}
+
 	if got[0].Path != "a_b.txt" {
 		t.Fatalf("got[0]=%q, want a_b.txt", got[0].Path)
 	}
+
 	if got[1].Path != "a_b~2.txt" {
 		t.Fatalf("got[1]=%q, want a_b~2.txt", got[1].Path)
 	}
@@ -151,6 +158,7 @@ func TestSanitizeEntryInfoPathsCollisionAfterSuffix(t *testing.T) {
 	if err != nil {
 		t.Fatalf("sanitizeEntryInfoPaths: %v", err)
 	}
+
 	want := []string{"a_b.txt", "a_b~2.txt", "a_b~2~2.txt"}
 	for i := range want {
 		if got[i].Path != want[i] {
@@ -163,16 +171,20 @@ func TestSanitizePath_LongUnicodeSegmentKeepsRuneBoundary(t *testing.T) {
 	t.Parallel()
 
 	segment := strings.Repeat("界", 100)
+
 	got, err := sanitizePathSegment(segment)
 	if err != nil {
 		t.Fatalf("sanitizePathSegment: %v", err)
 	}
+
 	if len(got) > maxSanitizedSegmentLen {
 		t.Fatalf("segment length=%d, want <= %d", len(got), maxSanitizedSegmentLen)
 	}
+
 	if !utf8.ValidString(got) {
 		t.Fatalf("sanitized segment is not valid UTF-8: %q", got)
 	}
+
 	if again := shortenSegmentDeterministic(segment, maxSanitizedSegmentLen); got != again {
 		t.Fatalf("sanitization=%q, direct shortening=%q", got, again)
 	}
@@ -182,14 +194,17 @@ func TestSanitizePath_InvalidUTF8IsDeterministic(t *testing.T) {
 	t.Parallel()
 
 	pathValue := string([]byte{'n', 'a', 'm', 'e', 0xff, '.', 't', 'x', 't'})
+
 	first, err := SanitizePath(pathValue)
 	if err != nil {
 		t.Fatalf("SanitizePath: %v", err)
 	}
+
 	second, err := SanitizePath(pathValue)
 	if err != nil {
 		t.Fatalf("SanitizePath second call: %v", err)
 	}
+
 	if first != "name_.txt" || second != first {
 		t.Fatalf("SanitizePath results=%q and %q, want deterministic %q", first, second, "name_.txt")
 	}
@@ -235,6 +250,7 @@ func TestExtractSanitizeNames(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
+
 	defer func() { _ = r.Close() }()
 
 	outDir := t.TempDir()
@@ -256,6 +272,7 @@ func TestExtractSanitizeNames(t *testing.T) {
 		if err != nil {
 			t.Fatalf("read %s: %v", tc.path, err)
 		}
+
 		if !bytes.Equal(got, tc.want) {
 			t.Fatalf("%s=%q, want %q", tc.path, got, tc.want)
 		}
@@ -274,6 +291,7 @@ func TestExtractDefaultSanitizeNames(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
+
 	defer func() { _ = r.Close() }()
 
 	outDir := t.TempDir()
@@ -294,6 +312,7 @@ func TestExtractDefaultSanitizeNames(t *testing.T) {
 		if err != nil {
 			t.Fatalf("read %s: %v", tc.path, err)
 		}
+
 		if !bytes.Equal(got, tc.want) {
 			t.Fatalf("%s=%q, want %q", tc.path, got, tc.want)
 		}
@@ -324,6 +343,7 @@ func createManualPBOWithNamedEntries(t *testing.T, entries []manualEntry) string
 	t.Helper()
 
 	path := filepath.Join(t.TempDir(), "manual-multi.pbo")
+
 	f, err := os.Create(path)
 	if err != nil {
 		t.Fatalf("create PBO: %v", err)
@@ -331,45 +351,58 @@ func createManualPBOWithNamedEntries(t *testing.T, entries []manualEntry) string
 
 	header := make([]byte, headerSize)
 	binary.LittleEndian.PutUint32(header[1:5], uint32(MimeHeader))
+
 	if _, err := f.Write(header); err != nil {
 		_ = f.Close()
+
 		t.Fatalf("write header: %v", err)
 	}
+
 	if _, err := f.Write([]byte{0}); err != nil {
 		_ = f.Close()
+
 		t.Fatalf("write header terminator: %v", err)
 	}
 
 	for _, e := range entries {
 		if _, err := io.WriteString(f, e.name); err != nil {
 			_ = f.Close()
+
 			t.Fatalf("write name: %v", err)
 		}
+
 		if _, err := f.Write([]byte{0}); err != nil {
 			_ = f.Close()
+
 			t.Fatalf("write name terminator: %v", err)
 		}
 
 		fields := make([]byte, 20)
 		binary.LittleEndian.PutUint32(fields[16:20], mustUint32ForTest(t, int64(len(e.data))))
+
 		if _, err := f.Write(fields); err != nil {
 			_ = f.Close()
+
 			t.Fatalf("write fields: %v", err)
 		}
 	}
 
 	if _, err := f.Write([]byte{0}); err != nil {
 		_ = f.Close()
+
 		t.Fatalf("write entries terminator: %v", err)
 	}
+
 	if _, err := f.Write(make([]byte, 20)); err != nil {
 		_ = f.Close()
+
 		t.Fatalf("write entries tail: %v", err)
 	}
 
 	for _, e := range entries {
 		if _, err := f.Write(e.data); err != nil {
 			_ = f.Close()
+
 			t.Fatalf("write payload: %v", err)
 		}
 	}

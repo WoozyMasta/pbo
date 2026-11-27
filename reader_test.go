@@ -20,6 +20,7 @@ import (
 func TestOpen_InvalidHeader(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "bad.pbo")
+
 	if err := os.WriteFile(path, []byte("not a pbo header\x00\x00\x00"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -28,6 +29,7 @@ func TestOpen_InvalidHeader(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error for invalid header")
 	}
+
 	if !errors.Is(err, ErrInvalidHeader) {
 		t.Errorf("expected ErrInvalidHeader, got %v", err)
 	}
@@ -48,7 +50,9 @@ func TestReaderLimits_EntryNameLength(t *testing.T) {
 	if err != nil {
 		t.Fatalf("open with raised name limit: %v", err)
 	}
+
 	defer func() { _ = r.Close() }()
+
 	if got := r.EntriesView()[0].Path; len(got) != len(name) {
 		t.Fatalf("entry name length=%d, want %d", len(got), len(name))
 	}
@@ -56,14 +60,17 @@ func TestReaderLimits_EntryNameLength(t *testing.T) {
 
 func TestReaderLimits_LargeUnterminatedEntryNameStopsEarly(t *testing.T) {
 	const sourceSize = int64(8 << 20)
+
 	header := make([]byte, headerSize+1)
 	binary.LittleEndian.PutUint32(header[1:5], uint32(MimeHeader))
+
 	ra := &syntheticReaderAt{prefix: header, size: sourceSize, fill: 'n'}
 
 	_, err := NewReaderFromReaderAt(ra, sourceSize)
 	if !errors.Is(err, ErrFileNameTooLong) {
 		t.Fatalf("expected ErrFileNameTooLong, got %v", err)
 	}
+
 	if read := ra.maxReadEnd - int64(len(header)); read > readerEntryBufferSize {
 		t.Fatalf("scanner read %d bytes for an overlong name, buffer limit is %d", read, readerEntryBufferSize)
 	}
@@ -71,11 +78,15 @@ func TestReaderLimits_LargeUnterminatedEntryNameStopsEarly(t *testing.T) {
 	spillReader := &syntheticReaderAt{prefix: header, size: sourceSize, fill: 'n'}
 	index := io.NewSectionReader(spillReader, int64(len(header)), sourceSize-int64(len(header)))
 	buffered := bufio.NewReaderSize(index, readerEntryBufferSize)
+
 	var spill []byte
+
 	_, _, err = readNullTerminatedBuffered(buffered, &spill, maxNameLen)
+
 	if !errors.Is(err, ErrFileNameTooLong) {
 		t.Fatalf("buffered scanner expected ErrFileNameTooLong, got %v", err)
 	}
+
 	if len(spill) > maxNameLen || cap(spill) > maxNameLen {
 		t.Fatalf("spill length/capacity = %d/%d, limit is %d", len(spill), cap(spill), maxNameLen)
 	}
@@ -102,9 +113,11 @@ func TestReaderLimits_HeaderFieldsRespectDeclaredSize(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			header := make([]byte, headerSize)
 			binary.LittleEndian.PutUint32(header[1:5], uint32(MimeHeader))
+
 			raw := make([]byte, len(header)+len(test.headerTail))
 			copy(raw, header)
 			copy(raw[len(header):], test.headerTail)
+
 			declaredSize := int64(headerSize + test.declaredSize)
 			ra := &syntheticReaderAt{prefix: raw, size: int64(len(raw))}
 
@@ -112,6 +125,7 @@ func TestReaderLimits_HeaderFieldsRespectDeclaredSize(t *testing.T) {
 			if err == nil {
 				t.Fatal("expected truncated header field error")
 			}
+
 			if ra.maxReadEnd > declaredSize {
 				t.Fatalf("reader accessed byte %d beyond declared size %d", ra.maxReadEnd, declaredSize)
 			}
@@ -132,6 +146,7 @@ func TestReaderLimits_HeaderAndEntryCount(t *testing.T) {
 	if !errors.Is(err, ErrReaderLimitExceeded) {
 		t.Fatalf("expected ErrReaderLimitExceeded for entry count, got %v", err)
 	}
+
 	_, err = ListEntriesFromReaderAtWithOptions(bytes.NewReader(raw), int64(len(raw)), ReaderOptions{
 		Limits: ReaderLimits{MaxEntries: 1},
 	})
@@ -164,11 +179,14 @@ func TestReaderLimits_HeaderAndEntryCount(t *testing.T) {
 func TestReader_PreservesRawControlAndInvalidUTF8EntryName(t *testing.T) {
 	name := []byte{0xff, 0x01, 'x'}
 	raw := makeReaderLimitFixture(nil, [][]byte{name})
+
 	r, err := NewReaderFromReaderAt(bytes.NewReader(raw), int64(len(raw)))
 	if err != nil {
 		t.Fatalf("open raw-name fixture: %v", err)
 	}
+
 	defer func() { _ = r.Close() }()
+
 	if got := []byte(r.EntriesView()[0].Path); !bytes.Equal(got, name) {
 		t.Fatalf("raw name changed: got %v, want %v", got, name)
 	}
@@ -178,18 +196,21 @@ func TestReader_PreservesRawControlAndInvalidUTF8EntryName(t *testing.T) {
 func makeReaderLimitFixture(headers []HeaderPair, entryNames [][]byte) []byte {
 	data := make([]byte, headerSize)
 	binary.LittleEndian.PutUint32(data[1:5], uint32(MimeHeader))
+
 	for _, pair := range headers {
 		data = append(data, pair.Key...)
 		data = append(data, 0)
 		data = append(data, pair.Value...)
 		data = append(data, 0)
 	}
+
 	data = append(data, 0)
 	for _, name := range entryNames {
 		data = append(data, name...)
 		data = append(data, 0)
 		data = append(data, make([]byte, 20)...)
 	}
+
 	data = append(data, 0)
 	data = append(data, make([]byte, 20)...)
 
@@ -209,13 +230,16 @@ func (r *syntheticReaderAt) ReadAt(p []byte, offset int64) (int, error) {
 	if offset < 0 {
 		return 0, errors.New("negative offset")
 	}
+
 	if offset >= r.size {
 		return 0, io.EOF
 	}
+
 	n := len(p)
 	if remaining := r.size - offset; int64(n) > remaining {
 		n = int(remaining)
 	}
+
 	for i := 0; i < n; i++ {
 		position := offset + int64(i)
 		if position < int64(len(r.prefix)) {
@@ -224,9 +248,11 @@ func (r *syntheticReaderAt) ReadAt(p []byte, offset int64) (int, error) {
 			p[i] = r.fill
 		}
 	}
+
 	if end := offset + int64(n); end > r.maxReadEnd {
 		r.maxReadEnd = end
 	}
+
 	if n < len(p) {
 		return n, io.EOF
 	}
@@ -237,6 +263,7 @@ func (r *syntheticReaderAt) ReadAt(p []byte, offset int64) (int, error) {
 func TestOpen_EmptyFile(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "empty.pbo")
+
 	if err := os.WriteFile(path, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -256,12 +283,14 @@ func TestOpenWithOptions_StoredOffsetCompatReadsGappedPayload(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
+
 	defer func() { _ = rDefault.Close() }()
 
 	gotDefault, err := rDefault.ReadEntry("a.txt")
 	if err != nil {
 		t.Fatalf("ReadEntry default: %v", err)
 	}
+
 	if bytes.Equal(gotDefault, []byte("hello")) {
 		t.Fatal("default sequential mode unexpectedly read stored-offset payload")
 	}
@@ -270,15 +299,18 @@ func TestOpenWithOptions_StoredOffsetCompatReadsGappedPayload(t *testing.T) {
 	if err != nil {
 		t.Fatalf("OpenWithOptions compat: %v", err)
 	}
+
 	defer func() { _ = rCompat.Close() }()
 
 	entries := rCompat.Entries()
 	if len(entries) != 2 {
 		t.Fatalf("len(entries)=%d, want 2", len(entries))
 	}
+
 	if entries[0].Offset != firstOffset {
 		t.Fatalf("entries[0].Offset=%d, want %d", entries[0].Offset, firstOffset)
 	}
+
 	if entries[1].Offset != secondOffset {
 		t.Fatalf("entries[1].Offset=%d, want %d", entries[1].Offset, secondOffset)
 	}
@@ -287,9 +319,11 @@ func TestOpenWithOptions_StoredOffsetCompatReadsGappedPayload(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ListEntriesWithOptions compat: %v", err)
 	}
+
 	if len(listed) != 2 {
 		t.Fatalf("len(listed)=%d, want 2", len(listed))
 	}
+
 	if listed[0].Offset != firstOffset || listed[1].Offset != secondOffset {
 		t.Fatalf(
 			"listed offsets = [%d, %d], want [%d, %d]",
@@ -301,6 +335,7 @@ func TestOpenWithOptions_StoredOffsetCompatReadsGappedPayload(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ReadEntry a.txt compat: %v", err)
 	}
+
 	if !bytes.Equal(gotA, []byte("hello")) {
 		t.Fatalf("a.txt compat=%q, want hello", gotA)
 	}
@@ -309,6 +344,7 @@ func TestOpenWithOptions_StoredOffsetCompatReadsGappedPayload(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ReadEntry b.txt compat: %v", err)
 	}
+
 	if !bytes.Equal(gotB, []byte("world")) {
 		t.Fatalf("b.txt compat=%q, want world", gotB)
 	}
@@ -323,12 +359,14 @@ func TestOpenWithOptions_StoredOffsetStrictRejectsMalformed(t *testing.T) {
 	if err != nil {
 		t.Fatalf("OpenWithOptions compat: %v", err)
 	}
+
 	defer func() { _ = rCompat.Close() }()
 
 	got, err := rCompat.ReadEntry("a.txt")
 	if err != nil {
 		t.Fatalf("ReadEntry compat: %v", err)
 	}
+
 	if !bytes.Equal(got, []byte("hello")) {
 		t.Fatalf("compat payload=%q, want hello", got)
 	}
@@ -359,6 +397,7 @@ func TestResolveEntryOffsetsStoredModesDoNotMixOffsetInterpretations(t *testing.
 	if err := resolveEntryOffsets(entries, 100, 300, OffsetModeStoredCompat); err != nil {
 		t.Fatalf("compat mode: %v", err)
 	}
+
 	if entries[0].Offset != 100 || entries[1].Offset != 110 {
 		t.Fatalf("compat offsets = [%d, %d], want sequential [100, 110]", entries[0].Offset, entries[1].Offset)
 	}
@@ -373,6 +412,7 @@ func TestOpen_PreservesRawIndexAndPayload(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
+
 	defer func() { _ = rDefault.Close() }()
 
 	if len(rDefault.Entries()) != 5 {
@@ -383,6 +423,7 @@ func TestOpen_PreservesRawIndexAndPayload(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ReadEntry keep2.txt: %v", err)
 	}
+
 	if !bytes.Equal(got, []byte("world")) {
 		t.Fatalf("keep2.txt payload = %q, want world", got)
 	}
@@ -391,6 +432,7 @@ func TestOpen_PreservesRawIndexAndPayload(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ListEntriesWithOptions: %v", err)
 	}
+
 	if len(listed) != 5 {
 		t.Fatalf("listed entries=%d, want raw count 5", len(listed))
 	}
@@ -458,9 +500,11 @@ func TestListEntries_MatchesOpenEntries(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
+
 	defer func() { _ = r.Close() }()
 
 	want := r.Entries()
+
 	got, err := ListEntries(outPath)
 	if err != nil {
 		t.Fatalf("ListEntries: %v", err)
@@ -474,15 +518,19 @@ func TestListEntries_MatchesOpenEntries(t *testing.T) {
 		if got[i].Path != want[i].Path {
 			t.Fatalf("entry %d path=%q, want %q", i, got[i].Path, want[i].Path)
 		}
+
 		if got[i].Offset != want[i].Offset {
 			t.Fatalf("entry %d offset=%d, want %d", i, got[i].Offset, want[i].Offset)
 		}
+
 		if got[i].DataSize != want[i].DataSize {
 			t.Fatalf("entry %d size=%d, want %d", i, got[i].DataSize, want[i].DataSize)
 		}
+
 		if got[i].OriginalSize != want[i].OriginalSize {
 			t.Fatalf("entry %d original=%d, want %d", i, got[i].OriginalSize, want[i].OriginalSize)
 		}
+
 		if got[i].MimeType != want[i].MimeType {
 			t.Fatalf("entry %d mime=%v, want %v", i, got[i].MimeType, want[i].MimeType)
 		}
@@ -491,16 +539,19 @@ func TestListEntries_MatchesOpenEntries(t *testing.T) {
 
 func TestReadEntry_NotFound(t *testing.T) {
 	pboPath := createManualPBO(t, []byte("hello"))
+
 	r, err := Open(pboPath)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	defer func() { _ = r.Close() }()
 
 	_, err = r.ReadEntry("nonexistent.txt")
 	if err == nil {
 		t.Fatal("expected error for missing entry")
 	}
+
 	if !errors.Is(err, ErrEntryNotFound) {
 		t.Errorf("expected ErrEntryNotFound, got %v", err)
 	}
@@ -509,10 +560,12 @@ func TestReadEntry_NotFound(t *testing.T) {
 func TestPackRoundTrip(t *testing.T) {
 	dir := t.TempDir()
 	outPath := filepath.Join(dir, "out.pbo")
+
 	f, err := os.Create(outPath)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	defer func() { _ = f.Close() }()
 
 	inputs := []Input{
@@ -538,13 +591,16 @@ func TestPackRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Pack: %v", err)
 	}
+
 	if err := f.Sync(); err != nil {
 		t.Fatal(err)
 	}
+
 	fi, err := f.Stat()
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if fi.Size() < 80 {
 		t.Fatalf("Pack wrote %d bytes (expected ≥80)", fi.Size())
 	}
@@ -552,10 +608,12 @@ func TestPackRoundTrip(t *testing.T) {
 	if _, err := f.Seek(0, io.SeekStart); err != nil {
 		t.Fatal(err)
 	}
+
 	r, err := NewReaderFromReaderAt(f, fi.Size())
 	if err != nil {
 		t.Fatalf("NewReaderFromReaderAt: %v", err)
 	}
+
 	r.file = f
 	r.ra = f
 
@@ -568,6 +626,7 @@ func TestPackRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if !bytes.Equal(gotA, []byte("hello")) {
 		t.Errorf("a.txt: got %q", gotA)
 	}
@@ -576,6 +635,7 @@ func TestPackRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if !bytes.Equal(gotB, []byte("world")) {
 		t.Errorf("b.txt: got %q", gotB)
 	}
@@ -601,13 +661,16 @@ func TestReadEntry_NormalizedPathSeparators(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
+
 	defer func() { _ = r.Close() }()
 
 	want := []byte("class CfgMission {};\n")
+
 	withSlash, err := r.ReadEntry("metricz/scripts/5_Mission/MetricZ/MissionServer.c")
 	if err != nil {
 		t.Fatalf("ReadEntry with slash: %v", err)
 	}
+
 	if !bytes.Equal(withSlash, want) {
 		t.Fatalf("ReadEntry with slash got %q", withSlash)
 	}
@@ -616,6 +679,7 @@ func TestReadEntry_NormalizedPathSeparators(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ReadEntry with backslash: %v", err)
 	}
+
 	if !bytes.Equal(withBackslash, want) {
 		t.Fatalf("ReadEntry with backslash got %q", withBackslash)
 	}
@@ -624,10 +688,12 @@ func TestReadEntry_NormalizedPathSeparators(t *testing.T) {
 func TestPack_NormalizesPrefixHeaderValue(t *testing.T) {
 	dir := t.TempDir()
 	outPath := filepath.Join(dir, "out.pbo")
+
 	f, err := os.Create(outPath)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	defer func() { _ = f.Close() }()
 
 	inputs := []Input{
@@ -649,10 +715,12 @@ func TestPack_NormalizesPrefixHeaderValue(t *testing.T) {
 	if err := f.Sync(); err != nil {
 		t.Fatal(err)
 	}
+
 	fi, err := f.Stat()
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if _, err := f.Seek(0, io.SeekStart); err != nil {
 		t.Fatal(err)
 	}
@@ -661,8 +729,10 @@ func TestPack_NormalizesPrefixHeaderValue(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewReaderFromReaderAt: %v", err)
 	}
+
 	r.file = f
 	r.ra = f
+
 	defer func() { _ = r.Close() }()
 
 	headers := r.Headers()
@@ -681,10 +751,12 @@ func TestPack_NormalizesPrefixHeaderValue(t *testing.T) {
 
 func TestExtractRoundTrip(t *testing.T) {
 	pboPath := createManualPBO(t, []byte("hello"))
+
 	r, err := Open(pboPath)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	defer func() { _ = r.Close() }()
 
 	extDir := t.TempDir()
@@ -696,6 +768,7 @@ func TestExtractRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if !bytes.Equal(gotA, []byte("hello")) {
 		t.Errorf("extracted a.txt: got %q", gotA)
 	}
@@ -705,10 +778,12 @@ func TestExtract_DefaultModeRewritesExistingFiles(t *testing.T) {
 	t.Parallel()
 
 	pboPath := createManualPBO(t, []byte("hello"))
+
 	r, err := Open(pboPath)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	defer func() { _ = r.Close() }()
 
 	extDir := t.TempDir()
@@ -729,6 +804,7 @@ func TestExtract_DefaultModeRewritesExistingFiles(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read extracted file: %v", err)
 	}
+
 	if !bytes.Equal(got, []byte("hello")) {
 		t.Fatalf("rewritten file = %q, want hello", got)
 	}
@@ -740,6 +816,7 @@ func TestExtract_DefaultModeRewritesExistingFiles(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected create-only error for existing output file")
 	}
+
 	if !os.IsExist(err) && !errors.Is(err, fs.ErrExist) {
 		t.Fatalf("expected already-exists error, got %v", err)
 	}
@@ -772,6 +849,7 @@ func TestExtract_DefaultFailFastStopsAfterFirstError(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
+
 	defer func() { _ = r.Close() }()
 
 	extDir := t.TempDir()
@@ -800,10 +878,12 @@ func TestExtract_OverwriteSmart_TruncatesOnlyWhenNeeded(t *testing.T) {
 	t.Parallel()
 
 	pboPath := createManualPBO(t, []byte("hello"))
+
 	r, err := Open(pboPath)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	defer func() { _ = r.Close() }()
 
 	extDir := t.TempDir()
@@ -829,6 +909,7 @@ func TestExtract_OverwriteSmart_TruncatesOnlyWhenNeeded(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read extracted file: %v", err)
 	}
+
 	if !bytes.Equal(got, []byte("hello")) {
 		t.Fatalf("overwrite_smart output = %q, want hello", got)
 	}
@@ -849,6 +930,7 @@ func TestExtract_OverwriteSmart_TruncatesOnlyWhenNeeded(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read extracted file second run: %v", err)
 	}
+
 	if !bytes.Equal(got, []byte("hello")) {
 		t.Fatalf("overwrite_smart second output = %q, want hello", got)
 	}
@@ -873,13 +955,16 @@ func TestExtract_RejectsUnsafeEntryPaths(t *testing.T) {
 			t.Parallel()
 
 			pboPath := createManualPBOWithEntryPath(t, tc.entryPath, []byte("hello"))
+
 			r, err := Open(pboPath)
 			if err != nil {
 				t.Fatalf("Open: %v", err)
 			}
+
 			defer func() { _ = r.Close() }()
 
 			extDir := t.TempDir()
+
 			err = r.Extract(context.Background(), extDir, ExtractOptions{
 				MaxWorkers: 2,
 				RawNames:   true,
@@ -887,6 +972,7 @@ func TestExtract_RejectsUnsafeEntryPaths(t *testing.T) {
 			if err == nil {
 				t.Fatalf("expected extraction error for entry path %q", tc.entryPath)
 			}
+
 			if !errors.Is(err, ErrInvalidExtractPath) {
 				t.Fatalf("expected ErrInvalidExtractPath, got %v", err)
 			}
@@ -915,10 +1001,12 @@ func TestExtract_SanitizesUnsafeEntryPaths(t *testing.T) {
 			t.Parallel()
 
 			pboPath := createManualPBOWithEntryPath(t, tc.entryPath, []byte("hello"))
+
 			r, err := Open(pboPath)
 			if err != nil {
 				t.Fatalf("Open: %v", err)
 			}
+
 			defer func() { _ = r.Close() }()
 
 			extDir := t.TempDir()
@@ -930,6 +1018,7 @@ func TestExtract_SanitizesUnsafeEntryPaths(t *testing.T) {
 			if err != nil {
 				t.Fatalf("read sanitized file %s: %v", tc.wantPath, err)
 			}
+
 			if !bytes.Equal(got, []byte("hello")) {
 				t.Fatalf("sanitized output %s=%q, want hello", tc.wantPath, got)
 			}
@@ -966,15 +1055,20 @@ func TestReadEntry_CompressedCorruptedPayload(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
+
 	entries := r.Entries()
 	if len(entries) != 1 {
 		_ = r.Close()
+
 		t.Fatalf("len(entries)=%d, want 1", len(entries))
 	}
+
 	if !entries[0].IsCompressed() {
 		_ = r.Close()
+
 		t.Fatal("entry is expected to be compressed")
 	}
+
 	_ = r.Close()
 
 	f, err := os.OpenFile(outPath, os.O_RDWR, 0)
@@ -985,22 +1079,30 @@ func TestReadEntry_CompressedCorruptedPayload(t *testing.T) {
 	corruptOffset := int64(entries[0].Offset) + int64(entries[0].DataSize) - 1
 	if _, err := f.Seek(corruptOffset, io.SeekStart); err != nil {
 		_ = f.Close()
+
 		t.Fatalf("seek: %v", err)
 	}
+
 	b := []byte{0}
 	if _, err := f.Read(b); err != nil {
 		_ = f.Close()
+
 		t.Fatalf("read byte: %v", err)
 	}
+
 	if _, err := f.Seek(corruptOffset, io.SeekStart); err != nil {
 		_ = f.Close()
+
 		t.Fatalf("seek back: %v", err)
 	}
+
 	b[0] ^= 0xFF
 	if _, err := f.Write(b); err != nil {
 		_ = f.Close()
+
 		t.Fatalf("write byte: %v", err)
 	}
+
 	if err := f.Close(); err != nil {
 		t.Fatalf("close patched file: %v", err)
 	}
@@ -1009,6 +1111,7 @@ func TestReadEntry_CompressedCorruptedPayload(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Open after corrupt: %v", err)
 	}
+
 	defer func() { _ = r.Close() }()
 
 	_, err = r.ReadEntry("a.bin")
@@ -1019,10 +1122,12 @@ func TestReadEntry_CompressedCorruptedPayload(t *testing.T) {
 
 func TestCheckSHA1Trailer(t *testing.T) {
 	pboPath := createMinimalPBO(t)
+
 	hash, err := checkSHA1TrailerForTest(pboPath)
 	if err != nil {
 		t.Fatalf("checkSHA1TrailerForTest: %v", err)
 	}
+
 	if hash == [20]byte{} {
 		t.Error("expected non-zero hash")
 	}
@@ -1031,15 +1136,19 @@ func TestCheckSHA1Trailer(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
+
 	defer func() { _ = r.Close() }()
+
 	got, ok := r.SHA1Trailer()
 	if !ok || got != hash {
 		t.Fatalf("SHA1Trailer() = (%x, %t), want (%x, true)", got, ok, hash)
 	}
+
 	hashSet, err := computeHashSetFromReader(r, SignVersionV2, GameTypeArma)
 	if err != nil {
 		t.Fatalf("computeHashSetFromReader: %v", err)
 	}
+
 	if hashSet.Hash1 != hash {
 		t.Fatalf("hash1 = %x, want trailer digest %x", hashSet.Hash1, hash)
 	}
@@ -1048,15 +1157,19 @@ func TestCheckSHA1Trailer(t *testing.T) {
 func TestPack_EmptyInputs(t *testing.T) {
 	dir := t.TempDir()
 	outPath := filepath.Join(dir, "out.pbo")
+
 	f, err := os.Create(outPath)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	_, err = Pack(context.Background(), f, nil, PackOptions{})
 	_ = f.Close()
+
 	if err == nil {
 		t.Fatal("expected error for empty inputs")
 	}
+
 	if !errors.Is(err, ErrEmptyInputs) {
 		t.Errorf("expected ErrEmptyInputs, got %v", err)
 	}
@@ -1089,6 +1202,7 @@ func TestPack_WritesZeroEntryOffsets(t *testing.T) {
 	if err != nil {
 		t.Fatalf("open pbo: %v", err)
 	}
+
 	defer func() { _ = f.Close() }()
 
 	fi, err := f.Stat()
@@ -1107,6 +1221,7 @@ func TestPack_WritesZeroEntryOffsets(t *testing.T) {
 		}
 
 		off += int64(n)
+
 		if key == "" {
 			break
 		}
@@ -1131,6 +1246,7 @@ func TestPack_WritesZeroEntryOffsets(t *testing.T) {
 
 		off += int64(n)
 		fields := make([]byte, 20)
+
 		if _, err := f.ReadAt(fields, off); err != nil {
 			t.Fatalf("read entry fields at %d: %v", off, err)
 		}
@@ -1156,6 +1272,7 @@ func TestPack_WritesZeroEntryOffsets(t *testing.T) {
 
 func createMinimalPBO(t *testing.T) string {
 	t.Helper()
+
 	dir := t.TempDir()
 	outPath := filepath.Join(dir, "minimal.pbo")
 	inputs := []Input{
@@ -1166,18 +1283,22 @@ func createMinimalPBO(t *testing.T) string {
 			},
 		},
 	}
+
 	_, err := PackFile(context.Background(), outPath, inputs, PackOptions{})
 	if err != nil {
 		t.Fatalf("createMinimalPBO: %v", err)
 	}
+
 	fi, err := os.Stat(outPath)
 	if err != nil {
 		t.Fatalf("createMinimalPBO stat: %v", err)
 	}
+
 	// Expect at least: 22 header + 27 first entry + 21 null entry + 5 payload = 75, plus 21 trailer = 96
 	if fi.Size() < 70 {
 		t.Fatalf("createMinimalPBO: file too small (%d bytes)", fi.Size())
 	}
+
 	return outPath
 }
 
@@ -1201,6 +1322,7 @@ func createManualPBOWithJunkEntries(t *testing.T) string {
 	}
 
 	path := filepath.Join(t.TempDir(), "junk.pbo")
+
 	f, err := os.Create(path)
 	if err != nil {
 		t.Fatalf("create pbo: %v", err)
@@ -1208,18 +1330,23 @@ func createManualPBOWithJunkEntries(t *testing.T) string {
 
 	header := make([]byte, headerSize)
 	binary.LittleEndian.PutUint32(header[1:5], uint32(MimeHeader))
+
 	if _, err := f.Write(header); err != nil {
 		_ = f.Close()
+
 		t.Fatalf("write header: %v", err)
 	}
+
 	if _, err := f.Write([]byte{0}); err != nil {
 		_ = f.Close()
+
 		t.Fatalf("write header terminator: %v", err)
 	}
 
 	for _, spec := range specs {
 		if _, err := f.Write([]byte(spec.name + "\x00")); err != nil {
 			_ = f.Close()
+
 			t.Fatalf("write name: %v", err)
 		}
 
@@ -1227,18 +1354,23 @@ func createManualPBOWithJunkEntries(t *testing.T) string {
 		binary.LittleEndian.PutUint32(fields[0:4], uint32(spec.mime))
 		binary.LittleEndian.PutUint32(fields[4:8], spec.originalSize)
 		binary.LittleEndian.PutUint32(fields[16:20], mustUint32ForTest(t, int64(len(spec.data))))
+
 		if _, err := f.Write(fields); err != nil {
 			_ = f.Close()
+
 			t.Fatalf("write fields: %v", err)
 		}
 	}
 
 	if _, err := f.Write([]byte{0}); err != nil {
 		_ = f.Close()
+
 		t.Fatalf("write entries terminator: %v", err)
 	}
+
 	if _, err := f.Write(make([]byte, 20)); err != nil {
 		_ = f.Close()
+
 		t.Fatalf("write entries tail: %v", err)
 	}
 
@@ -1249,6 +1381,7 @@ func createManualPBOWithJunkEntries(t *testing.T) string {
 
 		if _, err := f.Write(spec.data); err != nil {
 			_ = f.Close()
+
 			t.Fatalf("write payload: %v", err)
 		}
 	}
@@ -1269,11 +1402,13 @@ func createManualPBOWithAbsoluteOffsetsAndGaps(t *testing.T) (string, uint32, ui
 	binary.LittleEndian.PutUint32(header[1:5], uint32(MimeHeader))
 
 	var table bytes.Buffer
+
 	writeEntry := func(name string) int {
 		_, _ = table.WriteString(name)
 		_ = table.WriteByte(0)
 		fieldPos := table.Len()
 		_, _ = table.Write(make([]byte, 20))
+
 		return fieldPos
 	}
 
@@ -1309,6 +1444,7 @@ func createManualPBOWithAbsoluteOffsetsAndGaps(t *testing.T) (string, uint32, ui
 	region := make([]byte, regionLen)
 	copy(region[int(firstOffset)-dataStart:], []byte("hello"))
 	copy(region[int(secondOffset)-dataStart:], []byte("world"))
+
 	raw = append(raw, region...)
 
 	if err := os.WriteFile(path, raw, 0o600); err != nil {
@@ -1327,6 +1463,7 @@ func createManualPBOMalformedStoredOffset(t *testing.T) string {
 	binary.LittleEndian.PutUint32(header[1:5], uint32(MimeHeader))
 
 	var table bytes.Buffer
+
 	_, _ = table.WriteString("a.txt")
 	_ = table.WriteByte(0)
 	fieldPos := table.Len()
@@ -1346,6 +1483,7 @@ func createManualPBOMalformedStoredOffset(t *testing.T) string {
 	binary.LittleEndian.PutUint32(
 		raw[tableBase+fieldPos+16:tableBase+fieldPos+20], mustUint32ForTest(t, int64(len("hello"))),
 	)
+
 	raw = append(raw, []byte("hello")...)
 
 	if err := os.WriteFile(path, raw, 0o600); err != nil {

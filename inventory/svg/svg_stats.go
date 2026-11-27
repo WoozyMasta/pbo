@@ -63,16 +63,21 @@ type sourceSize struct {
 
 // addOverview summarizes the entire inventory, including archives without a prefix.
 func (document *svgDocument) addOverview(archives []inventory.Archive, duration time.Duration) {
-	var game, mods, unknown, modGroups, shadowing, ebo, unmapped int
-	var size, eboBytes, unmappedBytes uint64
+	var (
+		game, mods, unknown, modGroups, shadowing, ebo, unmapped int
+		size, eboBytes, unmappedBytes                            uint64
+	)
+
 	sourceTotals := make(map[string]*sourceSize)
 
 	for _, archive := range archives {
 		archiveSize := uint64(max(archive.SizeBytes, 0))
 		size += archiveSize
+
 		if archive.FSShadowing {
 			shadowing++
 		}
+
 		if archive.Prefix == "" {
 			unmapped++
 			unmappedBytes += archiveSize
@@ -123,6 +128,7 @@ func (document *svgDocument) addOverview(archives []inventory.Archive, duration 
 		if source.modSource {
 			modGroups++
 		}
+
 		if source.bytes != 0 {
 			sources = append(sources, *source)
 		}
@@ -132,10 +138,12 @@ func (document *svgDocument) addOverview(archives []inventory.Archive, duration 
 	if unmapped != 0 {
 		summary += fmt.Sprintf(" | %d without prefix (%s)", unmapped, formatSVGSize(unmappedBytes))
 	}
+
 	breakdown := fmt.Sprintf("Game: %d PBO | Mods: %d PBO in %d groups", game, mods, modGroups)
 	if unknown != 0 {
 		breakdown += fmt.Sprintf(" | Unclassified: %d", unknown)
 	}
+
 	if duration > 0 {
 		breakdown += " | Scan + tree: " + duration.Round(time.Millisecond).String()
 	}
@@ -157,16 +165,19 @@ func parseSVGSource(source string) (name, id, link string, numericID uint64) {
 	}
 
 	nameParts := make([]string, 0, 3)
+
 	for part := range strings.SplitSeq(source, " | ") {
 		kind, value, found := strings.Cut(part, " ")
 		if !found || (kind != "AppID" && kind != "Workshop") {
 			nameParts = append(nameParts, part)
+
 			continue
 		}
 
 		parsed, err := strconv.ParseUint(value, 10, 64)
 		if err != nil || parsed == 0 {
 			nameParts = append(nameParts, part)
+
 			continue
 		}
 
@@ -226,20 +237,25 @@ func (document *svgDocument) addSourceChart(sources []sourceSize, total uint64) 
 		if source.id != "" {
 			title = source.label + " | ID " + source.id + " | " + formatSVGSize(source.bytes)
 		}
+
 		start = document.addSlice(source, title, svgChartColors[index], total, start)
 	}
 
 	if len(sources) > svgChartSources {
 		other := sources[svgChartSources:]
+
 		var size uint64
+
 		details := make([]string, 0, len(other))
 
 		for _, source := range other {
 			size += source.bytes
 			detail := source.label
+
 			if source.id != "" {
 				detail += " | ID " + source.id
 			}
+
 			details = append(details, detail+" | "+formatSVGSize(source.bytes))
 		}
 

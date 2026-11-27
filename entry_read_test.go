@@ -36,6 +36,7 @@ func TestReadEntry_MatchesStreamingForRawCompressedAndEmpty(t *testing.T) {
 		{Path: "empty.bin", Open: openBytes(nil)},
 	}
 	path := filepath.Join(t.TempDir(), "read-entry.pbo")
+
 	if _, err := PackFile(context.Background(), path, inputs, PackOptions{
 		Compress:        true,
 		CompressRules:   includeRules("compressed.bin"),
@@ -52,14 +53,17 @@ func TestReadEntry_MatchesStreamingForRawCompressedAndEmpty(t *testing.T) {
 			if err != nil {
 				t.Fatalf("Open: %v", err)
 			}
+
 			defer func() { _ = r.Close() }()
 
 			stream, err := r.OpenEntry(name)
 			if err != nil {
 				t.Fatalf("OpenEntry: %v", err)
 			}
+
 			want, err := io.ReadAll(stream)
 			_ = stream.Close()
+
 			if err != nil {
 				t.Fatalf("read stream: %v", err)
 			}
@@ -68,18 +72,22 @@ func TestReadEntry_MatchesStreamingForRawCompressedAndEmpty(t *testing.T) {
 			if err != nil {
 				t.Fatalf("ReadEntry: %v", err)
 			}
+
 			if !bytes.Equal(got, want) {
 				t.Fatalf("ReadEntry differs from stream: got %d bytes, want %d", len(got), len(want))
 			}
 
 			var copied bytes.Buffer
+
 			written, err := r.CopyEntryTo(name, &copied, nil)
 			if err != nil {
 				t.Fatalf("CopyEntryTo: %v", err)
 			}
+
 			if written != int64(copied.Len()) {
 				t.Fatalf("CopyEntryTo reported %d bytes, wrote %d", written, copied.Len())
 			}
+
 			if !bytes.Equal(copied.Bytes(), want) {
 				t.Fatalf("CopyEntryTo differs from stream: got %d bytes, want %d", copied.Len(), len(want))
 			}
@@ -96,12 +104,16 @@ func TestCheckedUint32ToInt(t *testing.T) {
 			if err != ErrSizeOverflow {
 				t.Errorf("checkedUint32ToInt(%d) error=%v, want ErrSizeOverflow", value, err)
 			}
+
 			continue
 		}
+
 		if err != nil {
 			t.Errorf("checkedUint32ToInt(%d): %v", value, err)
+
 			continue
 		}
+
 		if got != int(value) {
 			t.Errorf("checkedUint32ToInt(%d)=%d, want %d", value, got, int(value))
 		}

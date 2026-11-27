@@ -24,6 +24,7 @@ func TestPack_ResetsTruncatableOutput(t *testing.T) {
 	if _, err := Pack(context.Background(), out, outputTestInputs(), PackOptions{}); err != nil {
 		t.Fatalf("Pack: %v", err)
 	}
+
 	if out.off != int64(len(out.buf)) {
 		t.Fatalf("output position=%d, length=%d", out.off, len(out.buf))
 	}
@@ -32,11 +33,14 @@ func TestPack_ResetsTruncatableOutput(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewReaderFromReaderAt: %v", err)
 	}
+
 	defer func() { _ = r.Close() }()
+
 	got, err := r.ReadEntry("file.txt")
 	if err != nil {
 		t.Fatalf("ReadEntry: %v", err)
 	}
+
 	if string(got) != "new archive" {
 		t.Fatalf("entry payload=%q, want %q", got, "new archive")
 	}
@@ -47,13 +51,16 @@ func TestPack_RequiresEmptyNonTruncatableOutputAtOffsetZero(t *testing.T) {
 
 	t.Run("non-empty", func(t *testing.T) {
 		t.Parallel()
+
 		original := []byte("existing bytes")
 		out := &memWriteSeeker{buf: append([]byte(nil), original...)}
+
 		if _, err := Pack(
 			context.Background(), out, outputTestInputs(), PackOptions{},
 		); !errors.Is(err, ErrOutputNotEmpty) {
 			t.Fatalf("Pack error=%v, want ErrOutputNotEmpty", err)
 		}
+
 		if !bytes.Equal(out.buf, original) || out.off != 0 {
 			t.Fatalf("output changed: bytes=%q position=%d", out.buf, out.off)
 		}
@@ -61,12 +68,14 @@ func TestPack_RequiresEmptyNonTruncatableOutputAtOffsetZero(t *testing.T) {
 
 	t.Run("non-zero position", func(t *testing.T) {
 		t.Parallel()
+
 		out := &memWriteSeeker{off: 1}
 		if _, err := Pack(
 			context.Background(), out, outputTestInputs(), PackOptions{},
 		); !errors.Is(err, ErrOutputPosition) {
 			t.Fatalf("Pack error=%v, want ErrOutputPosition", err)
 		}
+
 		if len(out.buf) != 0 || out.off != 1 {
 			t.Fatalf("output changed: bytes=%q position=%d", out.buf, out.off)
 		}
@@ -74,10 +83,12 @@ func TestPack_RequiresEmptyNonTruncatableOutputAtOffsetZero(t *testing.T) {
 
 	t.Run("empty sink", func(t *testing.T) {
 		t.Parallel()
+
 		out := &memWriteSeeker{}
 		if _, err := Pack(context.Background(), out, outputTestInputs(), PackOptions{}); err != nil {
 			t.Fatalf("Pack: %v", err)
 		}
+
 		if out.off != int64(len(out.buf)) {
 			t.Fatalf("output position=%d, length=%d", out.off, len(out.buf))
 		}
@@ -96,9 +107,11 @@ func TestPackAndHash_ResetsTruncatableOutput(t *testing.T) {
 	); err != nil {
 		t.Fatalf("PackAndHash: %v", err)
 	}
+
 	if out.off != int64(len(out.buf)) {
 		t.Fatalf("output position=%d, length=%d", out.off, len(out.buf))
 	}
+
 	if _, err := NewReaderFromReaderAt(out, int64(len(out.buf))); err != nil {
 		t.Fatalf("NewReaderFromReaderAt: %v", err)
 	}
@@ -115,6 +128,7 @@ func TestFilePack_FailuresPreserveExistingTarget(t *testing.T) {
 			name: "PackFile",
 			pack: func(path string, inputs []Input, opts PackOptions) error {
 				_, err := PackFile(context.Background(), path, inputs, opts)
+
 				return err
 			},
 		},
@@ -122,6 +136,7 @@ func TestFilePack_FailuresPreserveExistingTarget(t *testing.T) {
 			name: "PackAndHashFile",
 			pack: func(path string, inputs []Input, opts PackOptions) error {
 				_, _, err := PackAndHashFile(context.Background(), path, inputs, opts, SignVersionV3, GameTypeDayZ)
+
 				return err
 			},
 		},
@@ -165,8 +180,11 @@ func TestFilePack_FailuresPreserveExistingTarget(t *testing.T) {
 		for _, failure := range failures {
 			t.Run(packer.name+"/"+failure.name, func(t *testing.T) {
 				t.Parallel()
+
 				path := filepath.Join(t.TempDir(), "existing.pbo")
+
 				const original = "previous valid archive"
+
 				if err := os.WriteFile(path, []byte(original), 0o600); err != nil {
 					t.Fatal(err)
 				}
@@ -174,17 +192,21 @@ func TestFilePack_FailuresPreserveExistingTarget(t *testing.T) {
 				if err := packer.pack(path, failure.inputs, failure.opts); !errors.Is(err, failure.want) {
 					t.Fatalf("pack error=%v, want %v", err, failure.want)
 				}
+
 				got, err := os.ReadFile(path)
 				if err != nil {
 					t.Fatalf("read existing target: %v", err)
 				}
+
 				if string(got) != original {
 					t.Fatalf("existing target changed to %q", got)
 				}
+
 				entries, err := os.ReadDir(filepath.Dir(path))
 				if err != nil {
 					t.Fatalf("ReadDir: %v", err)
 				}
+
 				if len(entries) != 1 || entries[0].Name() != filepath.Base(path) {
 					t.Fatalf("temporary output files remain: %v", entries)
 				}
@@ -204,6 +226,7 @@ func TestFilePack_ReplacesExistingTargetWithVerifiedArchive(t *testing.T) {
 			name: "PackFile",
 			pack: func(path string, inputs []Input) error {
 				_, err := PackFile(context.Background(), path, inputs, PackOptions{})
+
 				return err
 			},
 		},
@@ -218,6 +241,7 @@ func TestFilePack_ReplacesExistingTargetWithVerifiedArchive(t *testing.T) {
 					SignVersionV3,
 					GameTypeDayZ,
 				)
+
 				return err
 			},
 		},
@@ -226,10 +250,12 @@ func TestFilePack_ReplacesExistingTargetWithVerifiedArchive(t *testing.T) {
 	for _, packer := range packers {
 		t.Run(packer.name, func(t *testing.T) {
 			t.Parallel()
+
 			path := filepath.Join(t.TempDir(), "existing.pbo")
 			if err := os.WriteFile(path, []byte("old archive with trailing bytes"), 0o600); err != nil {
 				t.Fatal(err)
 			}
+
 			if err := packer.pack(path, outputTestInputs()); err != nil {
 				t.Fatalf("pack: %v", err)
 			}
@@ -238,21 +264,27 @@ func TestFilePack_ReplacesExistingTargetWithVerifiedArchive(t *testing.T) {
 			if err != nil {
 				t.Fatalf("Open: %v", err)
 			}
+
 			defer func() { _ = r.Close() }()
+
 			if _, ok := r.SHA1Trailer(); !ok {
 				t.Fatal("replacement archive has no verified SHA1 trailer")
 			}
+
 			got, err := r.ReadEntry("file.txt")
 			if err != nil {
 				t.Fatalf("ReadEntry: %v", err)
 			}
+
 			if string(got) != "new archive" {
 				t.Fatalf("entry payload=%q, want %q", got, "new archive")
 			}
+
 			entries, err := os.ReadDir(filepath.Dir(path))
 			if err != nil {
 				t.Fatalf("ReadDir: %v", err)
 			}
+
 			if len(entries) != 1 || entries[0].Name() != filepath.Base(path) {
 				t.Fatalf("temporary or backup files remain: %v", entries)
 			}
@@ -267,12 +299,15 @@ func TestReplaceOutputFileWithBackup_FailurePreservesFiles(t *testing.T) {
 	targetPath := filepath.Join(dir, "target.pbo")
 	tempPath := filepath.Join(dir, "replacement.tmp")
 	backupPath := filepath.Join(dir, "backup")
+
 	if err := os.WriteFile(targetPath, []byte("old archive"), 0o600); err != nil {
 		t.Fatal(err)
 	}
+
 	if err := os.WriteFile(tempPath, []byte("new archive"), 0o600); err != nil {
 		t.Fatal(err)
 	}
+
 	if err := os.Mkdir(backupPath, 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -289,6 +324,7 @@ func TestReplaceOutputFileWithBackup_FailurePreservesFiles(t *testing.T) {
 		if err != nil {
 			t.Fatalf("read %s: %v", path, err)
 		}
+
 		if string(got) != want {
 			t.Errorf("%s contains %q, want %q", path, got, want)
 		}
@@ -298,6 +334,7 @@ func TestReplaceOutputFileWithBackup_FailurePreservesFiles(t *testing.T) {
 // outputTestInputs returns a repeatable minimal archive input.
 func outputTestInputs() []Input {
 	payload := []byte("new archive")
+
 	return []Input{{
 		Path: "file.txt",
 		Open: func() (io.ReadCloser, error) {
@@ -317,11 +354,13 @@ func (m *truncatingMemoryOutput) Truncate(size int64) error {
 	if size < 0 {
 		return ErrSizeOverflow
 	}
+
 	if size <= int64(len(m.buf)) {
 		m.buf = m.buf[:size]
 	} else {
 		m.buf = append(m.buf, make([]byte, size-int64(len(m.buf)))...)
 	}
+
 	if m.off > size {
 		m.off = size
 	}
@@ -351,6 +390,7 @@ func (r *failingPayloadReader) Read(p []byte) (int, error) {
 	if r.readPartial {
 		return 0, errOutputPayloadRead
 	}
+
 	r.readPartial = true
 
 	return copy(p, []byte("partial payload")), nil

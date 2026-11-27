@@ -134,6 +134,7 @@ func (e *Editor) ReplaceAt(sourceIndex int, input Input) error {
 	if e == nil {
 		return ErrNilReader
 	}
+
 	if sourceIndex < 0 {
 		return fmt.Errorf("source index %d: %w", sourceIndex, ErrEntryNotFound)
 	}
@@ -180,6 +181,7 @@ func (e *Editor) DeleteAt(sourceIndex int) error {
 	if e == nil {
 		return ErrNilReader
 	}
+
 	if sourceIndex < 0 {
 		return fmt.Errorf("source index %d: %w", sourceIndex, ErrEntryNotFound)
 	}
@@ -220,6 +222,7 @@ func (e *Editor) SetProperty(name string, value string) error {
 	if e == nil {
 		return ErrNilReader
 	}
+
 	if err := validateHeaderProperties([]HeaderPair{{Key: name, Value: value}}); err != nil {
 		return err
 	}
@@ -238,6 +241,7 @@ func (e *Editor) DeleteProperty(name string) error {
 	if e == nil {
 		return ErrNilReader
 	}
+
 	if name == "" || strings.IndexByte(name, 0) >= 0 {
 		return ErrInvalidHeaderProperty
 	}
@@ -283,6 +287,7 @@ func (e *Editor) Commit(ctx context.Context) (result *PackResult, resultErr erro
 		if tempFile != nil {
 			resultErr = errors.Join(resultErr, tempFile.Close())
 		}
+
 		if err := os.Remove(tempPath); err != nil && !errors.Is(err, os.ErrNotExist) {
 			resultErr = errors.Join(resultErr, fmt.Errorf("remove temporary archive: %w", err))
 		}
@@ -295,6 +300,7 @@ func (e *Editor) Commit(ctx context.Context) (result *PackResult, resultErr erro
 
 	if err := tempFile.Close(); err != nil {
 		tempFile = nil
+
 		return nil, fmt.Errorf("close temporary archive: %w", err)
 	}
 
@@ -302,6 +308,7 @@ func (e *Editor) Commit(ctx context.Context) (result *PackResult, resultErr erro
 	backupPath := e.path + ".bak"
 	backupKeep := e.opts.BackupKeep
 	backupTarget := ""
+
 	if backupKeep > 0 {
 		if err := prepareBackupSlot(backupPath, backupKeep); err != nil {
 			return nil, err
@@ -313,6 +320,7 @@ func (e *Editor) Commit(ctx context.Context) (result *PackResult, resultErr erro
 	if err := replaceOutputFileWithBackup(tempPath, e.path, backupTarget); err != nil {
 		return nil, err
 	}
+
 	if backupKeep == 0 {
 		if err := removeIfExists(backupPath); err != nil {
 			return nil, fmt.Errorf("remove backup: %w", err)
@@ -328,6 +336,7 @@ func (e *Editor) commitToFile(ctx context.Context, dstFile *os.File) (*PackResul
 	if err != nil {
 		return nil, fmt.Errorf("open source archive: %w", err)
 	}
+
 	defer func() { _ = srcFile.Close() }()
 
 	srcInfo, err := srcFile.Stat()
@@ -336,6 +345,7 @@ func (e *Editor) commitToFile(ctx context.Context, dstFile *os.File) (*PackResul
 	}
 
 	packOpts := e.opts.PackOptions
+
 	srcReader, err := NewReaderFromReaderAtWithOptions(srcFile, srcInfo.Size(), ReaderOptions{
 		SealedKey: packOpts.SealedKey,
 	})
@@ -366,7 +376,9 @@ func (e *Editor) commitToFile(ctx context.Context, dstFile *os.File) (*PackResul
 	}
 
 	var trailer [21]byte
+
 	copy(trailer[1:], hash1)
+
 	if _, err := dstFile.WriteAt(trailer[:], fileEnd); err != nil {
 		return nil, fmt.Errorf("write SHA1 trailer: %w", err)
 	}
@@ -454,6 +466,7 @@ func buildEditPlan(sourceEntries []EntryInfo, ops []editOperation) ([]rewriteEnt
 	activeMatches := func(key string) []int {
 		indices := byPath[key]
 		matches := make([]int, 0, len(indices))
+
 		for _, index := range indices {
 			if planned[index].alive && planned[index].key == key {
 				matches = append(matches, index)
@@ -499,9 +512,11 @@ func buildEditPlan(sourceEntries []EntryInfo, ops []editOperation) ([]rewriteEnt
 			for _, input := range op.inputs {
 				key := editorPathKey(input.Path)
 				matches := activeMatches(key)
+
 				if len(matches) == 0 {
 					return nil, fmt.Errorf("%w: %q", ErrEntryNotFound, input.Path)
 				}
+
 				if len(matches) > 1 {
 					return nil, fmt.Errorf("%w: %q", ErrAmbiguousEntryPath, input.Path)
 				}
@@ -513,6 +528,7 @@ func buildEditPlan(sourceEntries []EntryInfo, ops []editOperation) ([]rewriteEnt
 			if op.sourceIndex >= len(sourceEntries) || !planned[op.sourceIndex].alive {
 				return nil, fmt.Errorf("source index %d: %w", op.sourceIndex, ErrEntryNotFound)
 			}
+
 			if len(op.inputs) != 1 {
 				return nil, fmt.Errorf("source index %d: expected one replacement input", op.sourceIndex)
 			}
@@ -523,6 +539,7 @@ func buildEditPlan(sourceEntries []EntryInfo, ops []editOperation) ([]rewriteEnt
 			for _, path := range op.paths {
 				key := editorPathKey(path)
 				matches := activeMatches(key)
+
 				if len(matches) > 1 {
 					return nil, fmt.Errorf("%w: %q", ErrAmbiguousEntryPath, path)
 				}
@@ -645,6 +662,7 @@ func prepareBackupSlot(backupPath string, keep int) error {
 		for i := keep - 2; i >= 1; i-- {
 			from := fmt.Sprintf("%s.%d", backupPath, i)
 			to := fmt.Sprintf("%s.%d", backupPath, i+1)
+
 			if err := renameIfExists(from, to); err != nil {
 				return err
 			}
@@ -660,6 +678,7 @@ func renameIfExists(from string, to string) error {
 	if errors.Is(err, os.ErrNotExist) {
 		return nil
 	}
+
 	if err != nil {
 		return fmt.Errorf("stat %s: %w", from, err)
 	}

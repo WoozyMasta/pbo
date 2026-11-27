@@ -146,6 +146,7 @@ func sanitizeEntryInfoPaths(entries []EntryInfo) ([]EntryInfo, error) {
 // sanitizeEntryInfoPath normalizes a raw path when safe and otherwise sanitizes its raw segments.
 func sanitizeEntryInfoPath(pathValue string, sanitizeSegment func(string) (string, error)) (string, error) {
 	var relativePath string
+
 	if isCanonicalArchivePath(pathValue) && !hasWindowsAbsBackslashPrefix(pathValue) {
 		relativePath = strings.ReplaceAll(pathValue, `\`, "/")
 	} else if normalizedPath, err := normalizeExtractEntryPath(pathValue); err == nil {
@@ -173,6 +174,7 @@ func sanitizeRelativePath(relativePath string) (string, error) {
 func sanitizeRelativePathWith(relativePath string, sanitizeSegment func(string) (string, error)) (string, error) {
 	parts := strings.Split(relativePath, "/")
 	sanitized := make([]string, 0, len(parts))
+
 	for _, part := range parts {
 		part = strings.TrimSpace(part)
 		if part == "" || part == "." {
@@ -186,6 +188,7 @@ func sanitizeRelativePathWith(relativePath string, sanitizeSegment func(string) 
 
 		sanitized = append(sanitized, segment)
 	}
+
 	if len(sanitized) == 0 {
 		return "_", nil
 	}
@@ -203,14 +206,18 @@ func sanitizePathSegment(segment string) (string, error) {
 	if segment == "" {
 		return "_", nil
 	}
+
 	segment = sanitizeWindowsGUIDSuffix(segment)
 	rawReserved := isReservedDeviceName(segment)
 
 	var b strings.Builder
+
 	b.Grow(len(segment))
+
 	for _, r := range segment {
 		if isUnsafeControlCharRune(r) || strings.ContainsRune(`<>:"/\|?*`, r) {
 			b.WriteRune('_')
+
 			continue
 		}
 
@@ -226,6 +233,7 @@ func sanitizePathSegment(segment string) (string, error) {
 	if dot := strings.IndexByte(base, '.'); dot >= 0 {
 		base = base[:dot]
 	}
+
 	if rawReserved || isReservedDeviceName(base) {
 		sanitized = "_" + sanitized
 	}
@@ -233,6 +241,7 @@ func sanitizePathSegment(segment string) (string, error) {
 	if len(sanitized) > maxSanitizedSegmentLen {
 		sanitized = shortenSegmentDeterministic(sanitized, maxSanitizedSegmentLen)
 	}
+
 	if sanitized == "" {
 		return "", ErrInvalidExtractPath
 	}
@@ -309,6 +318,7 @@ func isBracedGUID(token string) bool {
 			if ch != '-' {
 				return false
 			}
+
 			continue
 		}
 
@@ -332,15 +342,18 @@ func isReservedDeviceName(name string) bool {
 	candidate := strings.TrimSpace(name)
 	candidate = strings.TrimRight(candidate, ". :")
 	candidate = strings.ToLower(candidate)
+
 	if dot := strings.IndexByte(candidate, '.'); dot >= 0 {
 		candidate = candidate[:dot]
 	}
+
 	candidate = strings.TrimRight(candidate, ". :")
 	if candidate == "" {
 		return false
 	}
 
 	_, ok := reservedDOSNames[candidate]
+
 	return ok
 }
 
@@ -349,12 +362,14 @@ func makeSanitizedPathUnique(pathValue string, used map[string]struct{}, nextSuf
 	key := strings.ToLower(pathValue)
 	if _, exists := used[key]; !exists {
 		used[key] = struct{}{}
+
 		return pathValue, nil
 	}
 
 	dir := path.Dir(pathValue)
 	name := path.Base(pathValue)
 	startIdx := 2
+
 	if savedIdx, exists := nextSuffix[key]; exists && savedIdx > startIdx {
 		startIdx = savedIdx
 	}
@@ -362,6 +377,7 @@ func makeSanitizedPathUnique(pathValue string, used map[string]struct{}, nextSuf
 	for idx := startIdx; idx < 1000000; idx++ {
 		candidateName := withNumericSuffix(name, idx)
 		candidate := candidateName
+
 		if dir != "." {
 			candidate = dir + "/" + candidateName
 		}
@@ -373,6 +389,7 @@ func makeSanitizedPathUnique(pathValue string, used map[string]struct{}, nextSuf
 
 		used[candidateKey] = struct{}{}
 		nextSuffix[key] = idx + 1
+
 		return candidate, nil
 	}
 
@@ -385,6 +402,7 @@ func withNumericSuffix(name string, n int) string {
 	base := strings.TrimSuffix(name, ext)
 	suffix := "~" + strconv.Itoa(n)
 	allowedBaseLen := max(maxSanitizedSegmentLen-len(ext)-len(suffix), 1)
+
 	if len(base) > allowedBaseLen {
 		base = shortenSegmentDeterministic(base, allowedBaseLen)
 	}
@@ -397,6 +415,7 @@ func shortenSegmentDeterministic(value string, maxLen int) string {
 	if len(value) <= maxLen {
 		return value
 	}
+
 	if maxLen <= 10 {
 		prefixLen := safeUTF8PrefixLen(value, maxLen)
 		if prefixLen == 0 && maxLen > 0 {
@@ -419,6 +438,7 @@ func safeUTF8PrefixLen(value string, maxLen int) int {
 	if maxLen <= 0 {
 		return 0
 	}
+
 	if maxLen >= len(value) {
 		return len(value)
 	}

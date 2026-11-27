@@ -27,6 +27,7 @@ func ComputeHashSet(path string, version SignVersion, gameType GameType) (HashSe
 	if err != nil {
 		return hs, err
 	}
+
 	defer func() { _ = r.Close() }()
 
 	return computeHashSetFromReader(r, version, gameType)
@@ -53,15 +54,19 @@ func computeHashSetFromReader(r *Reader, version SignVersion, gameType GameType)
 	}
 
 	var hash1 []byte
+
 	payloadEnd := expectedPayloadEnd(r.entries, r.dataStart)
+
 	if _, sealed := r.ra.(*sealedReaderAt); sealed && !r.trailerCandidate {
 		var err error
+
 		hash1, err = computeSignHash1(r.ra, r.size, false)
 		if err != nil {
 			return HashSet{}, fmt.Errorf("hash1: %w", err)
 		}
 	} else {
 		var err error
+
 		hash1, err = computeSignHash1ForSigning(r.ra, r.size, payloadEnd)
 		if err != nil {
 			return HashSet{}, fmt.Errorf("hash1: %w", err)
@@ -81,9 +86,11 @@ func computeHashSetFromPackedParts(
 	gameType GameType,
 ) (HashSet, error) {
 	var hs HashSet
+
 	if payloadRA == nil {
 		return hs, ErrNilReader
 	}
+
 	if len(hash1) != sha1.Size {
 		return hs, fmt.Errorf("%w: got %d, want %d", ErrInvalidSHA1DigestLength, len(hash1), sha1.Size)
 	}
@@ -91,6 +98,7 @@ func computeHashSetFromPackedParts(
 	prefix := pboPrefixFromHeaders(headers)
 
 	nameHash := computeSignNameHash(entries)
+
 	fileHash, err := computeSignFileHashFromReaderAt(payloadRA, entries, version, gameType)
 	if err != nil {
 		return hs, fmt.Errorf("filehash: %w", err)
@@ -111,6 +119,7 @@ func computeSignHash1ForSigning(ra io.ReaderAt, size, payloadEnd int64) ([]byte,
 	if ra == nil {
 		return nil, ErrNilReader
 	}
+
 	if payloadEnd < 0 || payloadEnd > size {
 		return nil, fmt.Errorf("%w: payload end %d for file size %d", ErrInvalidEntryOffset, payloadEnd, size)
 	}
@@ -119,14 +128,17 @@ func computeSignHash1ForSigning(ra io.ReaderAt, size, payloadEnd int64) ([]byte,
 	if trailerSize > 21 {
 		return nil, fmt.Errorf("%w: %d bytes follow the payload trailer", ErrUnexpectedTrailerData, trailerSize-21)
 	}
+
 	if trailerSize < 21 {
 		return nil, ErrTrailerTooShort
 	}
 
 	var trailer [21]byte
+
 	if _, err := ra.ReadAt(trailer[:], payloadEnd); err != nil {
 		return nil, fmt.Errorf("read trailer: %w", err)
 	}
+
 	if trailer[0] != 0 {
 		return nil, fmt.Errorf("%w: marker %#02x", ErrInvalidTrailerPrefix, trailer[0])
 	}
@@ -135,6 +147,7 @@ func computeSignHash1ForSigning(ra io.ReaderAt, size, payloadEnd int64) ([]byte,
 	if _, err := io.Copy(h, io.NewSectionReader(ra, 0, payloadEnd)); err != nil {
 		return nil, fmt.Errorf("hash PBO payload: %w", err)
 	}
+
 	if !bytes.Equal(h.Sum(nil), trailer[1:]) {
 		return nil, ErrTrailerHashMismatch
 	}
@@ -152,8 +165,10 @@ func pboPrefixFromHeaders(headers []HeaderPair) string {
 // computeSignHash1 hashes full PBO content excluding optional 21-byte trailer.
 func computeSignHash1(ra io.ReaderAt, size int64, hasTrailer bool) ([]byte, error) {
 	h := sha1.New() //nolint:gosec // Signature format requires SHA1.
+
 	if hasTrailer && size >= 21 {
 		var tail [21]byte
+
 		if _, err := ra.ReadAt(tail[:], size-21); err != nil {
 			return nil, fmt.Errorf("read trailer candidate: %w", err)
 		}
@@ -185,17 +200,21 @@ func computeSignHash1(ra io.ReaderAt, size int64, hasTrailer bool) ([]byte, erro
 // verifySHA1Trailer verifies the final 21-byte trailer without changing the source.
 func verifySHA1Trailer(ra io.ReaderAt, size int64) ([20]byte, bool, error) {
 	var digest [20]byte
+
 	if ra == nil {
 		return digest, false, ErrNilReader
 	}
+
 	if size < 21 {
 		return digest, false, nil
 	}
 
 	var tail [21]byte
+
 	if _, err := ra.ReadAt(tail[:], size-21); err != nil {
 		return digest, false, err
 	}
+
 	if tail[0] != 0 {
 		return digest, false, nil
 	}
@@ -204,11 +223,13 @@ func verifySHA1Trailer(ra io.ReaderAt, size int64) ([20]byte, bool, error) {
 	if _, err := io.Copy(h, io.NewSectionReader(ra, 0, size-21)); err != nil {
 		return digest, false, err
 	}
+
 	if !bytes.Equal(h.Sum(nil), tail[1:]) {
 		return digest, false, nil
 	}
 
 	copy(digest[:], tail[1:])
+
 	return digest, true, nil
 }
 
@@ -248,6 +269,7 @@ func computeSignHash2(hash1 []byte, nameHash []byte, prefix string) []byte {
 	_, _ = h.Write(hash1)
 	_, _ = h.Write(nameHash)
 	writeSignPrefix(h, prefix)
+
 	return h.Sum(nil)
 }
 
@@ -257,6 +279,7 @@ func computeSignHash3(fileHash []byte, nameHash []byte, prefix string) []byte {
 	_, _ = h.Write(fileHash)
 	_, _ = h.Write(nameHash)
 	writeSignPrefix(h, prefix)
+
 	return h.Sum(nil)
 }
 
@@ -272,6 +295,7 @@ func computeSignNameHash(entries []EntryInfo) []byte {
 	}
 
 	sort.Strings(names)
+
 	h := sha1.New() //nolint:gosec // Signature format requires SHA1.
 
 	prev := ""
@@ -290,10 +314,12 @@ func computeSignNameHash(entries []EntryInfo) []byte {
 // normalizeSignEntryName normalizes entry path for namehash comparison rules.
 func normalizeSignEntryName(path string) string {
 	needTransform := false
+
 	for i := 0; i < len(path); i++ {
 		c := path[i]
 		if c == '/' || (c >= 'A' && c <= 'Z') {
 			needTransform = true
+
 			break
 		}
 	}
@@ -306,6 +332,7 @@ func normalizeSignEntryName(path string) string {
 	for i := range b {
 		if b[i] == '/' {
 			b[i] = '\\'
+
 			continue
 		}
 
@@ -327,16 +354,20 @@ func computeSignFileHashFromReaderAt(
 	if ra == nil {
 		return nil, ErrNilReader
 	}
+
 	if err := validateSignHashArgs(version, gameType); err != nil {
 		return nil, err
 	}
 
 	h := sha1.New() //nolint:gosec // Signature format requires SHA1.
+
 	var copyBufArr [signHashCopyBufferSize]byte
+
 	copyBuf := copyBufArr[:]
 
 	gameType = normalizeGameType(gameType)
 	hashedAny := false
+
 	for _, e := range entries {
 		if e.Path == "" || e.DataSize == 0 {
 			continue
@@ -346,6 +377,7 @@ func computeSignFileHashFromReaderAt(
 		if err != nil {
 			return nil, err
 		}
+
 		if !ok {
 			continue
 		}
@@ -353,6 +385,7 @@ func computeSignFileHashFromReaderAt(
 		// Filehash is computed over packed payload bytes as they are stored.
 		offset := int64(e.Offset)
 		remaining := int64(e.DataSize)
+
 		for remaining > 0 {
 			chunk := len(copyBuf)
 			if int64(chunk) > remaining {
@@ -376,6 +409,7 @@ func computeSignFileHashFromReaderAt(
 
 				return nil, fmt.Errorf("read packed %s: %w", e.Path, readErr)
 			}
+
 			if n == 0 {
 				return nil, fmt.Errorf("read packed %s: %w", e.Path, io.ErrNoProgress)
 			}
@@ -383,6 +417,7 @@ func computeSignFileHashFromReaderAt(
 
 		hashedAny = true
 	}
+
 	if !hashedAny {
 		if version == SignVersionV2 {
 			_, _ = h.Write([]byte("nothing"))
@@ -433,6 +468,7 @@ func shouldHashFileForSign(version SignVersion, gameType GameType, filename stri
 func signFileExtLower(filename string) string {
 	sep := strings.LastIndexAny(filename, `/\`)
 	dot := strings.LastIndexByte(filename, '.')
+
 	if dot <= sep || dot+1 >= len(filename) {
 		return ""
 	}

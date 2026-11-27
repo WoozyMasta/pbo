@@ -25,23 +25,28 @@ func TestCanonicalPBOReaderExtractEditor(t *testing.T) {
 	for _, artifact := range manifest.PBOOutputs {
 		t.Run(artifact.ID, func(t *testing.T) {
 			expectedHashes := sourceHashes
+
 			if artifact.PayloadManifest.Path != "" {
 				payload := loadCanonicalPayloadManifest(t, artifact)
 				expectedHashes = canonicalSourceHashes(canonicalSourceManifest{Files: payload.Files})
 			}
 
 			pboPath := filepath.Join(canonicalCorpusDir, filepath.FromSlash(artifact.Path))
+
 			reader, err := Open(pboPath)
 			if err != nil {
 				t.Fatalf("Open: %v", err)
 			}
+
 			defer func() { _ = reader.Close() }()
 
 			assertReaderHeaders(t, reader, artifact.Properties)
+
 			entries := reader.Entries()
 			if len(entries) != artifact.EntryCount {
 				t.Fatalf("entries=%d, want %d", len(entries), artifact.EntryCount)
 			}
+
 			trailer, ok := reader.SHA1Trailer()
 			if !ok || hex.EncodeToString(trailer[:]) != artifact.TrailerSHA1 {
 				t.Fatalf("SHA1Trailer=(%x, %t), want %s", trailer, ok, artifact.TrailerSHA1)
@@ -76,12 +81,14 @@ func TestPackFileFromCanonicalSource(t *testing.T) {
 		{Key: "author", Value: "canonical"},
 		{Key: "version", Value: "1"},
 	}
+
 	result, err := PackFile(
 		context.Background(), outputPath, inputs, PackOptions{Headers: properties},
 	)
 	if err != nil {
 		t.Fatalf("PackFile: %v", err)
 	}
+
 	if result.WrittenEntries != source.FileCount {
 		t.Fatalf("written entries=%d, want %d", result.WrittenEntries, source.FileCount)
 	}
@@ -90,6 +97,7 @@ func TestPackFileFromCanonicalSource(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Open packed PBO: %v", err)
 	}
+
 	defer func() { _ = reader.Close() }()
 
 	assertReaderHeaders(t, reader, map[string]string{
@@ -97,6 +105,7 @@ func TestPackFileFromCanonicalSource(t *testing.T) {
 		"author":  "canonical",
 		"version": "1",
 	})
+
 	if _, ok := reader.SHA1Trailer(); !ok {
 		t.Fatal("PackFile output has no valid SHA-1 trailer")
 	}
@@ -105,6 +114,7 @@ func TestPackFileFromCanonicalSource(t *testing.T) {
 	if len(entries) != source.FileCount {
 		t.Fatalf("decoded entries=%d, want %d", len(entries), source.FileCount)
 	}
+
 	extractDir := filepath.Join(t.TempDir(), "extract")
 	if err := reader.Extract(
 		context.Background(), extractDir, ExtractOptions{MaxWorkers: 2},
@@ -122,32 +132,40 @@ func TestPackFileFromCanonicalSource(t *testing.T) {
 // TestPackFileFromArmaAddonBuilderPayloads repacks decoded entries against the independent payload manifest.
 func TestPackFileFromArmaAddonBuilderPayloads(t *testing.T) {
 	manifest := loadCanonicalCorpusManifest(t)
+
 	var artifact canonicalPBOArtifact
+
 	for _, candidate := range manifest.PBOOutputs {
 		if candidate.ID == "arma-addonbuilder" {
 			artifact = candidate
+
 			break
 		}
 	}
+
 	if artifact.Path == "" || artifact.PayloadManifest.Path == "" {
 		t.Fatal("Arma AddonBuilder fixture or payload manifest is missing")
 	}
 
 	payload := loadCanonicalPayloadManifest(t, artifact)
 	sourcePath := filepath.Join(canonicalCorpusDir, filepath.FromSlash(artifact.Path))
+
 	source, err := Open(sourcePath)
 	if err != nil {
 		t.Fatalf("Open source PBO: %v", err)
 	}
+
 	defer func() { _ = source.Close() }()
 
 	entries := source.Entries()
 	inputs := make([]Input, 0, len(entries))
+
 	for _, entry := range entries {
 		size := entry.DataSize
 		if entry.OriginalSize > 0 {
 			size = entry.OriginalSize
 		}
+
 		inputs = append(inputs, Input{
 			Path:     entry.Path,
 			SizeHint: int64(size),
@@ -159,12 +177,14 @@ func TestPackFileFromArmaAddonBuilderPayloads(t *testing.T) {
 	}
 
 	outputPath := filepath.Join(t.TempDir(), "repacked.pbo")
+
 	result, err := PackFile(
 		context.Background(), outputPath, inputs, PackOptions{Headers: source.Headers()},
 	)
 	if err != nil {
 		t.Fatalf("PackFile: %v", err)
 	}
+
 	if result.WrittenEntries != payload.FileCount {
 		t.Fatalf("written entries=%d, want %d", result.WrittenEntries, payload.FileCount)
 	}
@@ -173,11 +193,13 @@ func TestPackFileFromArmaAddonBuilderPayloads(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Open repacked PBO: %v", err)
 	}
+
 	defer func() { _ = packed.Close() }()
 
 	if !equalHeaderPairs(source.Headers(), packed.Headers()) {
 		t.Fatalf("PackFile changed headers: got %v, want %v", packed.Headers(), source.Headers())
 	}
+
 	if _, ok := packed.SHA1Trailer(); !ok {
 		t.Fatal("repacked PBO has no valid SHA-1 trailer")
 	}
@@ -221,6 +243,7 @@ func canonicalSourceInputs(t *testing.T, source canonicalSourceManifest) []Input
 		}
 
 		inputPath := path
+
 		inputs = append(inputs, Input{
 			Path:     filepath.ToSlash(file.Path),
 			SizeHint: file.Bytes,
@@ -242,6 +265,7 @@ func hashExtractedFiles(t *testing.T, root string) map[string]string {
 	if err != nil {
 		t.Fatalf("open extracted tree: %v", err)
 	}
+
 	defer func() {
 		if err := rootFS.Close(); err != nil {
 			t.Errorf("close extracted tree: %v", err)
@@ -249,10 +273,12 @@ func hashExtractedFiles(t *testing.T, root string) map[string]string {
 	}()
 
 	hashes := make(map[string]string)
+
 	err = filepath.WalkDir(root, func(path string, entry os.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
+
 		if entry.IsDir() {
 			return nil
 		}
@@ -261,6 +287,7 @@ func hashExtractedFiles(t *testing.T, root string) map[string]string {
 		if err != nil {
 			return err
 		}
+
 		if filepath.ToSlash(relative) == directoryMetadataFile {
 			return nil
 		}
@@ -273,14 +300,17 @@ func hashExtractedFiles(t *testing.T, root string) map[string]string {
 		digest := sha256.New()
 		_, copyErr := io.Copy(digest, file)
 		closeErr := file.Close()
+
 		if copyErr != nil {
 			return copyErr
 		}
+
 		if closeErr != nil {
 			return closeErr
 		}
 
 		hashes[filepath.ToSlash(relative)] = hex.EncodeToString(digest.Sum(nil))
+
 		return nil
 	})
 	if err != nil {
@@ -296,12 +326,15 @@ func assertReaderHeaders(t *testing.T, reader *Reader, expected map[string]strin
 
 	headers := reader.Headers()
 	actual := make(map[string]string, len(headers))
+
 	for _, header := range headers {
 		if _, duplicate := actual[header.Key]; duplicate {
 			t.Fatalf("duplicate header property %q", header.Key)
 		}
+
 		actual[header.Key] = header.Value
 	}
+
 	if !equalHeaderPropertyMap(actual, expected) {
 		t.Fatalf("headers=%v, want %v", actual, expected)
 	}
@@ -313,6 +346,7 @@ func assertNoOpEditorPreservesPBO(t *testing.T, sourcePath string, artifact cano
 
 	originalBytes := readCorpusFile(t, sourcePath)
 	editedPath := filepath.Join(t.TempDir(), "edited.pbo")
+
 	if err := os.WriteFile(editedPath, originalBytes, 0o600); err != nil {
 		t.Fatalf("copy fixture PBO: %v", err)
 	}
@@ -321,6 +355,7 @@ func assertNoOpEditorPreservesPBO(t *testing.T, sourcePath string, artifact cano
 	if err != nil {
 		t.Fatalf("OpenEditor: %v", err)
 	}
+
 	if _, err := editor.Commit(context.Background()); err != nil {
 		t.Fatalf("Commit: %v", err)
 	}
@@ -329,12 +364,14 @@ func assertNoOpEditorPreservesPBO(t *testing.T, sourcePath string, artifact cano
 	if err != nil {
 		t.Fatalf("open source PBO: %v", err)
 	}
+
 	defer func() { _ = original.Close() }()
 
 	edited, err := Open(editedPath)
 	if err != nil {
 		t.Fatalf("open edited PBO: %v", err)
 	}
+
 	defer func() { _ = edited.Close() }()
 
 	if !equalHeaderPairs(original.Headers(), edited.Headers()) {
@@ -354,6 +391,7 @@ func assertNoOpEditorPreservesPBO(t *testing.T, sourcePath string, artifact cano
 
 		beforeHash := hashPackedEntry(t, original, before)
 		afterHash := hashPackedEntry(t, edited, after)
+
 		if afterHash != beforeHash {
 			t.Fatalf("Editor changed packed payload for %q: got %s, want %s", before.Path, afterHash, beforeHash)
 		}
@@ -392,6 +430,7 @@ func assertCorpusHashMapsEqual(t *testing.T, got, want map[string]string, contex
 			t.Errorf("%s: %q SHA-256=%s, want %s", context, path, gotHash, wantHash)
 		}
 	}
+
 	for path := range got {
 		if _, ok := want[path]; !ok {
 			t.Errorf("%s: unexpected %q", context, path)

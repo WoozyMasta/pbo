@@ -49,6 +49,7 @@ func (nopCloser) Close() error {
 // findEntryByName resolves one raw archive entry by normalized, ASCII-folded path.
 func (r *Reader) findEntryByName(name string) *EntryInfo {
 	lookupName := archiveLookupKey(name)
+
 	r.entryIndexOnce.Do(r.buildEntryIndex)
 
 	idx, ok := r.entryIndex[lookupName]
@@ -104,8 +105,10 @@ func (r *Reader) OpenEntry(name string) (io.ReadCloser, error) {
 	}
 
 	r.mu.Lock()
+
 	closed := r.closed
 	r.mu.Unlock()
+
 	if closed {
 		return nil, ErrClosed
 	}
@@ -121,8 +124,10 @@ func (r *Reader) OpenEntryInfo(info EntryInfo) (io.ReadCloser, error) {
 	}
 
 	r.mu.Lock()
+
 	closed := r.closed
 	r.mu.Unlock()
+
 	if closed {
 		return nil, ErrClosed
 	}
@@ -142,8 +147,10 @@ func (r *Reader) ReadEntry(name string) ([]byte, error) {
 	}
 
 	r.mu.Lock()
+
 	closed := r.closed
 	r.mu.Unlock()
+
 	if closed {
 		return nil, ErrClosed
 	}
@@ -191,6 +198,7 @@ func streamDecompressEntry(name string, dst *io.PipeWriter, src io.Reader, outLe
 	_, err := lzss.DecompressToWriter(dst, bufio.NewReaderSize(src, lzss.WindowSize), outLen, nil)
 	if err != nil {
 		_ = dst.CloseWithError(wrapEntryDecompressionError(name, err))
+
 		return
 	}
 
@@ -229,6 +237,7 @@ func (r *Reader) copyEntryPayloadTo(info *EntryInfo, dst io.Writer, buf []byte) 
 		if err != nil {
 			return 0, fmt.Errorf("resolve packed size for %s: %w", info.Path, err)
 		}
+
 		packed := make([]byte, packedSize)
 		if _, err := io.ReadFull(sr, packed); err != nil {
 			return 0, fmt.Errorf("read packed entry %s: %w", info.Path, err)
@@ -238,6 +247,7 @@ func (r *Reader) copyEntryPayloadTo(info *EntryInfo, dst io.Writer, buf []byte) 
 		if err != nil {
 			return 0, wrapEntryDecompressionError(info.Path, err)
 		}
+
 		counter := &entryOutputCounter{Writer: writerOnly{dst}}
 		if err := writePayloadBytes(counter, data); err != nil {
 			return counter.written, fmt.Errorf("write decompressed entry %s: %w", info.Path, err)
@@ -274,8 +284,10 @@ func (r *Reader) CopyEntryTo(name string, dst io.Writer, buf []byte) (int64, err
 	}
 
 	r.mu.Lock()
+
 	closed := r.closed
 	r.mu.Unlock()
+
 	if closed {
 		return 0, ErrClosed
 	}
@@ -297,8 +309,10 @@ func (r *Reader) CopyEntryInfoTo(info EntryInfo, dst io.Writer, buf []byte) (int
 	}
 
 	r.mu.Lock()
+
 	closed := r.closed
 	r.mu.Unlock()
+
 	if closed {
 		return 0, ErrClosed
 	}
@@ -316,13 +330,16 @@ func (r *Reader) OpenPackedEntryInfo(info EntryInfo) (io.ReadCloser, error) {
 	}
 
 	r.mu.Lock()
+
 	closed := r.closed
 	r.mu.Unlock()
+
 	if closed {
 		return nil, ErrClosed
 	}
 
 	sr := io.NewSectionReader(r.ra, int64(info.Offset), int64(info.DataSize))
+
 	return nopCloser{Reader: sr}, nil
 }
 
@@ -334,13 +351,16 @@ func (r *Reader) CopyPackedEntryInfoTo(info EntryInfo, dst io.Writer) (int64, er
 	}
 
 	r.mu.Lock()
+
 	closed := r.closed
 	r.mu.Unlock()
+
 	if closed {
 		return 0, ErrClosed
 	}
 
 	sr := io.NewSectionReader(r.ra, int64(info.Offset), int64(info.DataSize))
+
 	return io.Copy(dst, sr)
 }
 

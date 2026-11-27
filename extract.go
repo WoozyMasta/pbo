@@ -47,11 +47,14 @@ func (r *Reader) Extract(ctx context.Context, dstDir string, opts ExtractOptions
 	}
 
 	r.mu.Lock()
+
 	closed := r.closed
 	r.mu.Unlock()
+
 	if closed {
 		return ErrClosed
 	}
+
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -60,6 +63,7 @@ func (r *Reader) Extract(ctx context.Context, dstDir string, opts ExtractOptions
 	if opts.Entries != nil {
 		entries = opts.Entries
 	}
+
 	writeMetadata := opts.Entries == nil && !opts.SkipMetadata
 
 	if len(entries) == 0 && !writeMetadata {
@@ -103,6 +107,7 @@ func (r *Reader) Extract(ctx context.Context, dstDir string, opts ExtractOptions
 	if err != nil {
 		return fmt.Errorf("open output root: %w", err)
 	}
+
 	defer func() { _ = root.Close() }()
 
 	workItems, err := prepareExtractWorkItems(entries)
@@ -111,6 +116,7 @@ func (r *Reader) Extract(ctx context.Context, dstDir string, opts ExtractOptions
 	}
 
 	var metadataData []byte
+
 	if writeMetadata {
 		if err := validateMetadataOutputPaths(workItems); err != nil {
 			return err
@@ -120,6 +126,7 @@ func (r *Reader) Extract(ctx context.Context, dstDir string, opts ExtractOptions
 		if err != nil {
 			return err
 		}
+
 		if err := validateMetadataDestination(root, fileMode == ExtractFileModeCreateOnly); err != nil {
 			return err
 		}
@@ -129,6 +136,7 @@ func (r *Reader) Extract(ctx context.Context, dstDir string, opts ExtractOptions
 		if !writeMetadata {
 			return nil
 		}
+
 		if err := ctx.Err(); err != nil {
 			return err
 		}
@@ -144,6 +152,7 @@ func (r *Reader) Extract(ctx context.Context, dstDir string, opts ExtractOptions
 	taskBufferSize := max(workers*2, 1)
 	taskCh := make(chan extractWorkItem, taskBufferSize)
 	ctx, cancel := context.WithCancel(ctx)
+
 	defer cancel()
 
 	var (
@@ -162,6 +171,7 @@ func (r *Reader) Extract(ctx context.Context, dstDir string, opts ExtractOptions
 	}
 
 	var wg sync.WaitGroup
+
 	for range workers {
 		wg.Go(func() {
 			copyBuf := make([]byte, extractCopyBufferSize)
@@ -172,8 +182,10 @@ func (r *Reader) Extract(ctx context.Context, dstDir string, opts ExtractOptions
 				}
 
 				storeFirstErr(err)
+
 				if !opts.ContinueOnError {
 					cancel()
+
 					return
 				}
 			}
@@ -185,6 +197,7 @@ enqueueLoop:
 		select {
 		case <-ctx.Done():
 			break enqueueLoop
+
 		case taskCh <- task:
 		}
 	}
@@ -236,9 +249,11 @@ func extractWorkerCount(requested int, workItemCount int) int {
 	if requested <= 0 {
 		requested = runtime.GOMAXPROCS(0)
 	}
+
 	if requested < 1 {
 		requested = 1
 	}
+
 	if requested > workItemCount {
 		requested = workItemCount
 	}
@@ -265,6 +280,7 @@ func prepareExtractWorkItems(entries []EntryInfo) ([]extractWorkItem, error) {
 		if err != nil {
 			return nil, fmt.Errorf("localize entry path %s: %w: %w", entry.Path, ErrInvalidExtractPath, err)
 		}
+
 		if !filepath.IsLocal(relPath) {
 			return nil, fmt.Errorf("entry path %s: %w", entry.Path, ErrExtractPathOutsideRoot)
 		}
@@ -277,6 +293,7 @@ func prepareExtractWorkItems(entries []EntryInfo) ([]extractWorkItem, error) {
 					entry.Path, ErrDuplicateEntryPath,
 				)
 			}
+
 			return nil, fmt.Errorf(
 				"entry path %q conflicts with an entry directory: %w",
 				entry.Path, ErrDuplicateEntryPath,
@@ -285,6 +302,7 @@ func prepareExtractWorkItems(entries []EntryInfo) ([]extractWorkItem, error) {
 
 		parts := strings.Split(collisionKey, "/")
 		parentKey := ""
+
 		for _, part := range parts[:len(parts)-1] {
 			if parentKey == "" {
 				parentKey = part
@@ -301,6 +319,7 @@ func prepareExtractWorkItems(entries []EntryInfo) ([]extractWorkItem, error) {
 
 			pathKinds[parentKey] = false
 		}
+
 		pathKinds[collisionKey] = true
 
 		relDir := filepath.Dir(relPath)
@@ -352,6 +371,7 @@ func (r *Reader) extractPreparedEntry(
 	select {
 	case <-ctx.Done():
 		return ctx.Err()
+
 	default:
 	}
 
@@ -380,11 +400,13 @@ func (r *Reader) extractPreparedEntry(
 	if copyErr == nil && needsTruncate {
 		if truncErr := file.Truncate(written); truncErr != nil {
 			_ = file.Close()
+
 			return fmt.Errorf("truncate %s: %w", task.entry.Path, truncErr)
 		}
 	}
 
 	closeErr := file.Close()
+
 	if copyErr != nil {
 		return fmt.Errorf("write %s: %w", task.entry.Path, copyErr)
 	}
@@ -410,6 +432,7 @@ func (r *Reader) extractBufferedCompressedPreparedEntry(
 	onEntryDone func(entry EntryInfo, written int64, outputPath string),
 ) error {
 	var decoded bytes.Buffer
+
 	written, err := r.copyEntryPayloadTo(&task.entry, &decoded, nil)
 	if err != nil {
 		return fmt.Errorf("decode entry: %w", err)
@@ -418,6 +441,7 @@ func (r *Reader) extractBufferedCompressedPreparedEntry(
 	select {
 	case <-ctx.Done():
 		return ctx.Err()
+
 	default:
 	}
 
@@ -428,14 +452,17 @@ func (r *Reader) extractBufferedCompressedPreparedEntry(
 
 	counter := &entryOutputCounter{Writer: writerOnly{file}}
 	writeErr := writePayloadBytes(counter, decoded.Bytes())
+
 	if writeErr == nil && needsTruncate {
 		writeErr = file.Truncate(counter.written)
 	}
 
 	closeErr := file.Close()
+
 	if writeErr != nil {
 		return fmt.Errorf("write %s: %w", task.entry.Path, writeErr)
 	}
+
 	if closeErr != nil {
 		return fmt.Errorf("close %s: %w", task.entry.Path, closeErr)
 	}
@@ -461,13 +488,16 @@ func (r *Reader) extractCompressedPreparedEntry(
 	if err != nil {
 		return fmt.Errorf("stage %s: %w", task.entry.Path, err)
 	}
+
 	defer func() { _ = root.Remove(stagePath) }()
 
 	written, copyErr := r.copyEntryPayloadTo(&task.entry, stage, copyBuf)
 	closeErr := stage.Close()
+
 	if copyErr != nil {
 		return fmt.Errorf("decode entry: %w", copyErr)
 	}
+
 	if closeErr != nil {
 		return fmt.Errorf("close staged %s: %w", task.entry.Path, closeErr)
 	}
@@ -475,6 +505,7 @@ func (r *Reader) extractCompressedPreparedEntry(
 	select {
 	case <-ctx.Done():
 		return ctx.Err()
+
 	default:
 	}
 
@@ -491,6 +522,7 @@ func (r *Reader) extractCompressedPreparedEntry(
 	if err != nil {
 		return fmt.Errorf("open staged %s: %w", task.entry.Path, err)
 	}
+
 	defer func() { _ = staged.Close() }()
 
 	file, needsTruncate, err := openExtractFile(root, task.relPath, fileMode, written)
@@ -502,14 +534,17 @@ func (r *Reader) extractCompressedPreparedEntry(
 	if copyErr == nil && copied != written {
 		copyErr = io.ErrUnexpectedEOF
 	}
+
 	if copyErr == nil && needsTruncate {
 		copyErr = file.Truncate(copied)
 	}
 
 	closeErr = file.Close()
+
 	if copyErr != nil {
 		return fmt.Errorf("write %s: %w", task.entry.Path, copyErr)
 	}
+
 	if closeErr != nil {
 		return fmt.Errorf("close %s: %w", task.entry.Path, closeErr)
 	}
@@ -542,6 +577,7 @@ func commitStagedExtract(root *os.Root, stagePath, outputPath string, fileMode E
 // openExtractStageFile creates a unique temporary file inside the destination root.
 func openExtractStageFile(root *os.Root, relDir string) (string, *os.File, error) {
 	var suffix [16]byte
+
 	for range 8 {
 		if _, err := rand.Read(suffix[:]); err != nil {
 			return "", nil, err
@@ -549,13 +585,16 @@ func openExtractStageFile(root *os.Root, relDir string) (string, *os.File, error
 
 		name := ".pbo-extract-" + hex.EncodeToString(suffix[:]) + ".tmp"
 		path := name
+
 		if relDir != "" {
 			path = filepath.Join(relDir, name)
 		}
+
 		file, err := root.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 		if err == nil {
 			return path, file, nil
 		}
+
 		if !errors.Is(err, os.ErrExist) {
 			return "", nil, err
 		}
@@ -578,6 +617,7 @@ func openExtractFile(root *os.Root, path string, mode ExtractFileMode, expectedS
 		}
 
 		file, truncErr := root.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
+
 		return file, false, truncErr
 
 	case ExtractFileModeOverwriteSmart:
@@ -589,18 +629,22 @@ func openExtractFile(root *os.Root, path string, mode ExtractFileMode, expectedS
 		info, err := file.Stat()
 		if err != nil {
 			_ = file.Close()
+
 			return nil, false, err
 		}
 
 		needsTruncate := info.Size() > expectedSize
+
 		return file, needsTruncate, nil
 
 	case ExtractFileModeTruncate:
 		file, err := root.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
+
 		return file, false, err
 
 	case ExtractFileModeCreateOnly:
 		file, err := root.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+
 		return file, false, err
 
 	default:
@@ -614,9 +658,11 @@ func normalizeExtractEntryPath(entryPath string) (string, error) {
 	if raw == "" {
 		return "", ErrInvalidExtractPath
 	}
+
 	if strings.ContainsRune(raw, 0) {
 		return "", ErrInvalidExtractPath
 	}
+
 	if strings.HasPrefix(raw, `/`) || strings.HasPrefix(raw, `\`) {
 		return "", ErrInvalidExtractPath
 	}
@@ -628,6 +674,7 @@ func normalizeExtractEntryPath(entryPath string) (string, error) {
 
 	parts := strings.Split(raw, `/`)
 	cleanParts := make([]string, 0, len(parts))
+
 	for _, part := range parts {
 		switch part {
 		case "", ".":
@@ -640,6 +687,7 @@ func normalizeExtractEntryPath(entryPath string) (string, error) {
 			cleanParts = append(cleanParts, part)
 		}
 	}
+
 	if len(cleanParts) == 0 {
 		return "", ErrInvalidExtractPath
 	}

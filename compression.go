@@ -35,11 +35,13 @@ func (r *byteChunksReader) Read(p []byte) (int, error) {
 	}
 
 	total := 0
+
 	for len(p) > 0 && r.chunkIndex < len(r.chunks) {
 		chunk := r.chunks[r.chunkIndex]
 		if r.chunkOffset >= len(chunk) {
 			r.chunkIndex++
 			r.chunkOffset = 0
+
 			continue
 		}
 
@@ -48,6 +50,7 @@ func (r *byteChunksReader) Read(p []byte) (int, error) {
 		p = p[n:]
 		r.chunkOffset += n
 	}
+
 	if total > 0 {
 		return total, nil
 	}
@@ -134,6 +137,7 @@ func shouldCompressByBounds(opts PackOptions, bounds compressionSizeBounds, size
 	if size > opts.MaxCompressSize || size < minSize {
 		return false
 	}
+
 	if bounds.max != 0 && size > bounds.max {
 		return false
 	}
@@ -149,6 +153,7 @@ func compressLZSS(data []byte) ([]byte, error) {
 // compressLZSSReader compresses a stream into memory without combining input chunks first.
 func compressLZSSReader(src io.Reader) ([]byte, error) {
 	var compressed bytes.Buffer
+
 	if _, _, err := lzss.CompressToWriter(&compressed, src, nil); err != nil {
 		return nil, err
 	}

@@ -50,6 +50,7 @@ func TestShouldUseCompressionForInput(t *testing.T) {
 	}
 
 	hasCandidates := false
+
 	for i := range want {
 		got := shouldUseCompressionForInput(opts, matcher, inputs[i])
 		if got != want[i] {
@@ -73,14 +74,18 @@ func TestCopyPayloadBounded(t *testing.T) {
 		t.Parallel()
 
 		var dst bytes.Buffer
+
 		src := bytes.NewReader([]byte("abc"))
+
 		written, err := copyPayloadBounded(&dst, src, 3, make([]byte, 2))
 		if err != nil {
 			t.Fatalf("copyPayloadBounded: %v", err)
 		}
+
 		if written != 3 {
 			t.Fatalf("written=%d, want 3", written)
 		}
+
 		if got := dst.String(); got != "abc" {
 			t.Fatalf("dst=%q, want %q", got, "abc")
 		}
@@ -90,14 +95,18 @@ func TestCopyPayloadBounded(t *testing.T) {
 		t.Parallel()
 
 		var dst bytes.Buffer
+
 		src := bytes.NewReader([]byte("abcdef"))
 		written, err := copyPayloadBounded(&dst, src, 3, make([]byte, 2))
+
 		if !errors.Is(err, ErrSizeOverflow) {
 			t.Fatalf("expected ErrSizeOverflow, got %v", err)
 		}
+
 		if written != 3 {
 			t.Fatalf("written=%d, want 3", written)
 		}
+
 		if got := dst.String(); got != "abc" {
 			t.Fatalf("dst=%q, want %q", got, "abc")
 		}
@@ -140,10 +149,12 @@ func TestPack_CompressEnabledNoMatchKeepsUncompressed(t *testing.T) {
 	t.Parallel()
 
 	outPath := filepath.Join(t.TempDir(), "out.pbo")
+
 	f, err := os.Create(outPath)
 	if err != nil {
 		t.Fatalf("create file: %v", err)
 	}
+
 	defer func() { _ = f.Close() }()
 
 	payload := bytes.Repeat([]byte("x"), 4096)
@@ -161,6 +172,7 @@ func TestPack_CompressEnabledNoMatchKeepsUncompressed(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Pack: %v", err)
 	}
+
 	if err := f.Sync(); err != nil {
 		t.Fatalf("sync: %v", err)
 	}
@@ -169,6 +181,7 @@ func TestPack_CompressEnabledNoMatchKeepsUncompressed(t *testing.T) {
 	if err != nil {
 		t.Fatalf("stat: %v", err)
 	}
+
 	if _, err := f.Seek(0, io.SeekStart); err != nil {
 		t.Fatalf("seek: %v", err)
 	}
@@ -177,12 +190,14 @@ func TestPack_CompressEnabledNoMatchKeepsUncompressed(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewReaderFromReaderAt: %v", err)
 	}
+
 	defer func() { _ = r.Close() }()
 
 	entries := r.Entries()
 	if len(entries) != 1 {
 		t.Fatalf("len(entries)=%d, want 1", len(entries))
 	}
+
 	if entries[0].IsCompressed() {
 		t.Fatal("entry must stay uncompressed when compress patterns do not match")
 	}
@@ -192,10 +207,12 @@ func TestPack_RejectsDuplicateEntryPathsCaseInsensitive(t *testing.T) {
 	t.Parallel()
 
 	outPath := filepath.Join(t.TempDir(), "out.pbo")
+
 	f, err := os.Create(outPath)
 	if err != nil {
 		t.Fatalf("create file: %v", err)
 	}
+
 	defer func() { _ = f.Close() }()
 
 	openFn := func() (io.ReadCloser, error) {
@@ -217,10 +234,12 @@ func TestPack_RejectsInvalidNormalizedEntryPath(t *testing.T) {
 	t.Parallel()
 
 	outPath := filepath.Join(t.TempDir(), "out.pbo")
+
 	f, err := os.Create(outPath)
 	if err != nil {
 		t.Fatalf("create file: %v", err)
 	}
+
 	defer func() { _ = f.Close() }()
 
 	inputs := []Input{
@@ -242,10 +261,12 @@ func TestPack_UnknownSizeHintKeepsRaw(t *testing.T) {
 	t.Parallel()
 
 	outPath := filepath.Join(t.TempDir(), "out.pbo")
+
 	f, err := os.Create(outPath)
 	if err != nil {
 		t.Fatalf("create file: %v", err)
 	}
+
 	defer func() { _ = f.Close() }()
 
 	payload := bytes.Repeat([]byte("x"), 64*1024)
@@ -271,6 +292,7 @@ func TestPack_UnknownSizeHintKeepsRaw(t *testing.T) {
 	if err != nil {
 		t.Fatalf("stat: %v", err)
 	}
+
 	if _, err := f.Seek(0, io.SeekStart); err != nil {
 		t.Fatalf("seek: %v", err)
 	}
@@ -279,12 +301,14 @@ func TestPack_UnknownSizeHintKeepsRaw(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewReaderFromReaderAt: %v", err)
 	}
+
 	defer func() { _ = r.Close() }()
 
 	entries := r.Entries()
 	if len(entries) != 1 {
 		t.Fatalf("len(entries)=%d, want 1", len(entries))
 	}
+
 	if entries[0].IsCompressed() {
 		t.Fatal("entry must stay uncompressed when size is unknown")
 	}
@@ -294,10 +318,12 @@ func TestPack_KnownSmallSizeCompresses(t *testing.T) {
 	t.Parallel()
 
 	outPath := filepath.Join(t.TempDir(), "out.pbo")
+
 	f, err := os.Create(outPath)
 	if err != nil {
 		t.Fatalf("create file: %v", err)
 	}
+
 	defer func() { _ = f.Close() }()
 
 	payload := bytes.Repeat([]byte("x"), 64*1024)
@@ -323,6 +349,7 @@ func TestPack_KnownSmallSizeCompresses(t *testing.T) {
 	if err != nil {
 		t.Fatalf("stat: %v", err)
 	}
+
 	if _, err := f.Seek(0, io.SeekStart); err != nil {
 		t.Fatalf("seek: %v", err)
 	}
@@ -331,12 +358,14 @@ func TestPack_KnownSmallSizeCompresses(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewReaderFromReaderAt: %v", err)
 	}
+
 	defer func() { _ = r.Close() }()
 
 	entries := r.Entries()
 	if len(entries) != 1 {
 		t.Fatalf("len(entries)=%d, want 1", len(entries))
 	}
+
 	if !entries[0].IsCompressed() {
 		t.Fatal("entry must be compressed for known small size")
 	}
@@ -346,10 +375,12 @@ func TestPack_KnownSizeOverMaxCompressSizeStaysRaw(t *testing.T) {
 	t.Parallel()
 
 	outPath := filepath.Join(t.TempDir(), "out.pbo")
+
 	f, err := os.Create(outPath)
 	if err != nil {
 		t.Fatalf("create file: %v", err)
 	}
+
 	defer func() { _ = f.Close() }()
 
 	payload := bytes.Repeat([]byte("x"), 64*1024)
@@ -377,6 +408,7 @@ func TestPack_KnownSizeOverMaxCompressSizeStaysRaw(t *testing.T) {
 	if err != nil {
 		t.Fatalf("stat: %v", err)
 	}
+
 	if _, err := f.Seek(0, io.SeekStart); err != nil {
 		t.Fatalf("seek: %v", err)
 	}
@@ -385,12 +417,14 @@ func TestPack_KnownSizeOverMaxCompressSizeStaysRaw(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewReaderFromReaderAt: %v", err)
 	}
+
 	defer func() { _ = r.Close() }()
 
 	entries := r.Entries()
 	if len(entries) != 1 {
 		t.Fatalf("len(entries)=%d, want 1", len(entries))
 	}
+
 	if entries[0].IsCompressed() {
 		t.Fatal("entry must stay uncompressed when known size is above MaxCompressSize")
 	}
@@ -399,6 +433,7 @@ func TestPack_KnownSizeOverMaxCompressSizeStaysRaw(t *testing.T) {
 // TestCompressCandidate_FalseLowSizeHintFallsBackToRaw verifies the hard candidate cap and one-open fallback.
 func TestCompressCandidate_FalseLowSizeHintFallsBackToRaw(t *testing.T) {
 	const maxCompressSize = 1024
+
 	payload := bytes.Repeat([]byte("payload"), 1024)
 	src := &observedReadReader{reader: bytes.NewReader(payload)}
 	dst := &observedWriteBuffer{src: src}
@@ -419,15 +454,19 @@ func TestCompressCandidate_FalseLowSizeHintFallsBackToRaw(t *testing.T) {
 	if err != nil {
 		t.Fatalf("writeCompressedCandidatePayload: %v", err)
 	}
+
 	if src.read != int64(len(payload)) {
 		t.Fatalf("read %d bytes, want %d", src.read, len(payload))
 	}
+
 	if dst.firstWriteRead != maxCompressSize+1 {
 		t.Fatalf("first write after %d bytes read, want %d", dst.firstWriteRead, maxCompressSize+1)
 	}
+
 	if !bytes.Equal(dst.data.Bytes(), payload) {
 		t.Fatal("raw fallback output differs from source")
 	}
+
 	if record.mime != MimeNil ||
 		record.dataSize != mustUint32ForTest(t, int64(len(payload))) ||
 		record.originalSize != 0 {
@@ -438,8 +477,10 @@ func TestCompressCandidate_FalseLowSizeHintFallsBackToRaw(t *testing.T) {
 // TestCompressCandidateBoundaries checks exact-limit, over-limit, and incompressible payload decisions.
 func TestCompressCandidateBoundaries(t *testing.T) {
 	const maxCompressSize = 1024
+
 	incompressible := make([]byte, maxCompressSize)
 	rng := rand.New(rand.NewSource(42)) //nolint:gosec // A fixed seed keeps test input reproducible.
+
 	if _, err := rng.Read(incompressible); err != nil {
 		t.Fatalf("generate incompressible input: %v", err)
 	}
@@ -476,7 +517,9 @@ func TestCompressCandidateBoundaries(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			opts := PackOptions{MinCompressSize: 1, MaxCompressSize: maxCompressSize}
 			opts.applyDefaults()
+
 			var dst bytes.Buffer
+
 			record, err := writeCompressedCandidatePayload(
 				&dst,
 				bytes.NewReader(tc.payload),
@@ -488,12 +531,15 @@ func TestCompressCandidateBoundaries(t *testing.T) {
 			if err != nil {
 				t.Fatalf("writeCompressedCandidatePayload: %v", err)
 			}
+
 			if record.mime != tc.wantMime {
 				t.Fatalf("mime = %v, want %v", record.mime, tc.wantMime)
 			}
+
 			if record.originalSize != tc.wantOrigSz {
 				t.Fatalf("original size = %d, want %d", record.originalSize, tc.wantOrigSz)
 			}
+
 			if tc.wantMime == MimeNil && !bytes.Equal(dst.Bytes(), tc.payload) {
 				t.Fatal("raw output differs from source")
 			}
@@ -506,6 +552,7 @@ func TestCompressCandidateAcrossChunksRoundTripsDeterministically(t *testing.T) 
 	payload := bytes.Repeat([]byte("chunk-boundary-data-"), 150_000)
 	opts := PackOptions{MinCompressSize: 1, MaxCompressSize: 4 << 20}
 	opts.applyDefaults()
+
 	var dst bytes.Buffer
 
 	record, err := writeCompressedCandidatePayload(
@@ -519,19 +566,23 @@ func TestCompressCandidateAcrossChunksRoundTripsDeterministically(t *testing.T) 
 	if err != nil {
 		t.Fatalf("writeCompressedCandidatePayload: %v", err)
 	}
+
 	if record.mime != MimeCompress || record.originalSize != mustUint32ForTest(t, int64(len(payload))) {
 		t.Fatalf("record = %+v, want compressed entry of %d bytes", record, len(payload))
 	}
 
 	var decoded bytes.Buffer
+
 	if _, err := lzss.DecompressToWriter(&decoded, bytes.NewReader(dst.Bytes()), len(payload), nil); err != nil {
 		t.Fatalf("DecompressToWriter: %v", err)
 	}
+
 	if !bytes.Equal(decoded.Bytes(), payload) {
 		t.Fatal("multi-chunk decompression differs from source")
 	}
 
 	var repeated bytes.Buffer
+
 	if _, err := writeCompressedCandidatePayload(
 		&repeated,
 		bytes.NewReader(payload),
@@ -542,6 +593,7 @@ func TestCompressCandidateAcrossChunksRoundTripsDeterministically(t *testing.T) 
 	); err != nil {
 		t.Fatalf("repeat writeCompressedCandidatePayload: %v", err)
 	}
+
 	if !bytes.Equal(repeated.Bytes(), dst.Bytes()) {
 		t.Fatal("multi-chunk compression output is not deterministic")
 	}
@@ -550,9 +602,12 @@ func TestCompressCandidateAcrossChunksRoundTripsDeterministically(t *testing.T) 
 // TestCompressCandidateRejectsSourceBeyondRemainingPBOAddressSpace verifies offset-bound enforcement.
 func TestCompressCandidateRejectsSourceBeyondRemainingPBOAddressSpace(t *testing.T) {
 	const remaining = 100
+
 	payload := bytes.Repeat([]byte("x"), remaining+1)
 	src := &observedReadReader{reader: bytes.NewReader(payload)}
+
 	var dst bytes.Buffer
+
 	opts := PackOptions{MinCompressSize: 1, MaxCompressSize: 1024}
 	opts.applyDefaults()
 
@@ -567,9 +622,11 @@ func TestCompressCandidateRejectsSourceBeyondRemainingPBOAddressSpace(t *testing
 	if !errors.Is(err, ErrSizeOverflow) {
 		t.Fatalf("expected ErrSizeOverflow, got %v", err)
 	}
+
 	if src.read != remaining+1 {
 		t.Fatalf("read %d bytes, want %d-byte overflow probe", src.read, remaining+1)
 	}
+
 	if dst.Len() != 0 {
 		t.Fatalf("wrote %d bytes before address-space overflow", dst.Len())
 	}
@@ -592,10 +649,13 @@ func TestPack_AdvisorySizeHintsDoNotRejectActualSmallArchive(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create output: %v", err)
 	}
+
 	if _, err := Pack(t.Context(), f, inputs, PackOptions{}); err != nil {
 		_ = f.Close()
+
 		t.Fatalf("Pack rejected actual small payloads: %v", err)
 	}
+
 	if err := f.Close(); err != nil {
 		t.Fatalf("close output: %v", err)
 	}
@@ -604,7 +664,9 @@ func TestPack_AdvisorySizeHintsDoNotRejectActualSmallArchive(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
+
 	defer func() { _ = r.Close() }()
+
 	if got := len(r.Entries()); got != len(inputs) {
 		t.Fatalf("entries = %d, want %d", got, len(inputs))
 	}
@@ -649,10 +711,12 @@ func TestPack_TelemetryAndOnEntryDone(t *testing.T) {
 	t.Parallel()
 
 	outPath := filepath.Join(t.TempDir(), "out.pbo")
+
 	f, err := os.Create(outPath)
 	if err != nil {
 		t.Fatalf("create file: %v", err)
 	}
+
 	defer func() { _ = f.Close() }()
 
 	compressible := bytes.Repeat([]byte("x"), 64*1024)
@@ -682,6 +746,7 @@ func TestPack_TelemetryAndOnEntryDone(t *testing.T) {
 	}
 
 	progress := make([]PackEntryProgress, 0, len(inputs))
+
 	res, err := Pack(context.Background(), f, inputs, PackOptions{
 		Compress:        true,
 		CompressRules:   includeRules("*.txt"),
@@ -697,15 +762,19 @@ func TestPack_TelemetryAndOnEntryDone(t *testing.T) {
 	if res.WrittenEntries != len(inputs) {
 		t.Fatalf("written_entries=%d, want %d", res.WrittenEntries, len(inputs))
 	}
+
 	if res.CompressedEntries != 1 {
 		t.Fatalf("compressed_entries=%d, want 1", res.CompressedEntries)
 	}
+
 	if res.SkippedCompressionEntries != 1 {
 		t.Fatalf("skipped_compression_entries=%d, want 1", res.SkippedCompressionEntries)
 	}
+
 	if res.RawBytes+res.CompressedBytes != res.DataSize {
 		t.Fatalf("raw+compressed=%d, data_size=%d", res.RawBytes+res.CompressedBytes, res.DataSize)
 	}
+
 	if res.Duration < 0 {
 		t.Fatalf("duration=%s, want >= 0", res.Duration)
 	}
@@ -716,6 +785,7 @@ func TestPack_TelemetryAndOnEntryDone(t *testing.T) {
 
 	compressedCount := 0
 	candidateCount := 0
+
 	for _, e := range progress {
 		if e.CompressionCandidate {
 			candidateCount++
@@ -723,9 +793,11 @@ func TestPack_TelemetryAndOnEntryDone(t *testing.T) {
 
 		if e.Compressed {
 			compressedCount++
+
 			if e.MimeType != MimeCompress {
 				t.Fatalf("compressed entry mime=%d, want %d", e.MimeType, MimeCompress)
 			}
+
 			if e.OriginalSize == 0 {
 				t.Fatal("compressed entry original_size must be > 0")
 			}
@@ -735,6 +807,7 @@ func TestPack_TelemetryAndOnEntryDone(t *testing.T) {
 	if candidateCount != 2 {
 		t.Fatalf("compression candidates=%d, want 2", candidateCount)
 	}
+
 	if compressedCount != 1 {
 		t.Fatalf("compressed callbacks=%d, want 1", compressedCount)
 	}
@@ -761,12 +834,14 @@ func TestLargeWriteBufferRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("open: %v", err)
 	}
+
 	defer func() { _ = r.Close() }()
 
 	got, err := r.ReadEntry("a/b.txt")
 	if err != nil {
 		t.Fatalf("read: %v", err)
 	}
+
 	if !bytes.Equal(got, payload) {
 		t.Fatalf("content mismatch: got %d bytes", len(got))
 	}

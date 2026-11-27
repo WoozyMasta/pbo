@@ -30,6 +30,7 @@ func replaceExistingOutputFile(tempPath string, outPath string, backupPath strin
 	}
 
 	var backup *uint16
+
 	if backupPath != "" {
 		backup, err = syscall.UTF16PtrFromString(backupPath)
 		if err != nil {

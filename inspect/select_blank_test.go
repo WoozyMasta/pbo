@@ -24,6 +24,7 @@ func TestSelectSkipBlankOnlyKeepsContentAndUnknown(t *testing.T) {
 		{name: "unclosed.c", data: []byte("/* unfinished")},
 	}
 	reader := openTestReader(t, entries)
+
 	selection, err := inspect.Select(context.Background(), reader, inspect.Options{
 		SkipBlankOnly: true,
 	})
@@ -62,6 +63,7 @@ func TestSelectCombinedSizeBlankAndProbeKeepsCodeInPAA(t *testing.T) {
 		{name: "scripts/small.c", data: []byte("x")},
 		{name: "scripts/hidden.paa", data: []byte("class Hidden { int value = 1; }\n")},
 	})
+
 	selection, err := inspect.Select(context.Background(), reader, inspect.Options{
 		MinEstimatedSize: 12,
 		SkipBlankOnly:    true,
@@ -91,13 +93,16 @@ func TestSelectBlankScanHonorsMetadataFiltersBeforePayloadRead(t *testing.T) {
 		{name: "keep/comment.c", data: []byte("// blank")},
 		{name: "drop/content.c", data: []byte("class Keep {}")},
 	})
+
 	reader, err := pbo.NewReaderFromReaderAt(readerAt, archiveSize)
 	if err != nil {
 		t.Fatalf("NewReaderFromReaderAt: %v", err)
 	}
 
 	t.Cleanup(func() { _ = reader.Close() })
+
 	filteredOffset := int64(reader.EntriesView()[1].Offset)
+
 	readerAt.reset()
 
 	selection, err := inspect.Select(context.Background(), reader, inspect.Options{
@@ -124,6 +129,7 @@ func TestSelectBlankScanReadErrorAbortsSelection(t *testing.T) {
 		{name: "comment.c", data: []byte("// blank")},
 		{name: "code.c", data: []byte("class Keep {}")},
 	})
+
 	reader, err := pbo.NewReaderFromReaderAt(readerAt, archiveSize)
 	if err != nil {
 		t.Fatalf("NewReaderFromReaderAt: %v", err)
@@ -131,6 +137,7 @@ func TestSelectBlankScanReadErrorAbortsSelection(t *testing.T) {
 
 	t.Cleanup(func() { _ = reader.Close() })
 	readerAt.reset()
+
 	readerAt.failOffset = int64(reader.EntriesView()[0].Offset)
 	readerAt.failAt = true
 
@@ -140,6 +147,7 @@ func TestSelectBlankScanReadErrorAbortsSelection(t *testing.T) {
 	if !errors.Is(err, errInjectedPayloadRead) {
 		t.Fatalf("Select error = %v, want injected read error", err)
 	}
+
 	if selection.Entries() == nil || len(selection.Entries()) != 0 {
 		t.Fatalf("partial selection = %#v, want empty", selection.Entries())
 	}
@@ -147,6 +155,7 @@ func TestSelectBlankScanReadErrorAbortsSelection(t *testing.T) {
 
 func TestSelectBlankScanLimitCanBeOverridden(t *testing.T) {
 	reader := openTestReader(t, []archiveEntry{{name: "comments.c", data: []byte("//x")}})
+
 	selection, err := inspect.Select(context.Background(), reader, inspect.Options{
 		SkipBlankOnly:     true,
 		MaxBlankScanBytes: 2,

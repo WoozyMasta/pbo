@@ -20,6 +20,7 @@ func FuzzNewReaderFromReaderAt(f *testing.F) {
 	f.Add(seed[:5])
 	f.Add(seed[:21])
 	f.Add(seed[:headerSize])
+
 	if len(seed) > headerSize+1 {
 		f.Add(seed[:headerSize+1])
 	}
@@ -29,6 +30,7 @@ func FuzzNewReaderFromReaderAt(f *testing.F) {
 		if err != nil {
 			return
 		}
+
 		_ = r.Entries()
 		_ = r.Close()
 	})
@@ -45,6 +47,7 @@ func FuzzOpenEntry(f *testing.F) {
 		if err != nil {
 			return
 		}
+
 		defer func() { _ = r.Close() }()
 
 		for _, e := range r.Entries() {
@@ -52,8 +55,10 @@ func FuzzOpenEntry(f *testing.F) {
 			if err != nil {
 				continue
 			}
+
 			_, _ = io.Copy(io.Discard, rc)
 			_ = rc.Close()
+
 			break
 		}
 	})
@@ -70,6 +75,7 @@ func FuzzExtract(f *testing.F) {
 		if err != nil {
 			return
 		}
+
 		defer func() { _ = r.Close() }()
 
 		dir := t.TempDir()

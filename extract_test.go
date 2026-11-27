@@ -56,9 +56,11 @@ func TestExtract_RootContainsSymlinks(t *testing.T) {
 			base := t.TempDir()
 			destination := filepath.Join(base, "destination")
 			outside := filepath.Join(base, "outside")
+
 			if err := os.MkdirAll(destination, 0o750); err != nil {
 				t.Fatal(err)
 			}
+
 			if err := os.MkdirAll(outside, 0o750); err != nil {
 				t.Fatal(err)
 			}
@@ -73,19 +75,23 @@ func TestExtract_RootContainsSymlinks(t *testing.T) {
 			}
 
 			linkPath := filepath.Join(destination, tc.linkName)
+
 			relativeTarget, err := filepath.Rel(filepath.Dir(linkPath), linkTarget)
 			if err != nil {
 				t.Fatal(err)
 			}
+
 			if err := os.Symlink(relativeTarget, linkPath); err != nil {
 				t.Skipf("symlink creation is unavailable: %v", err)
 			}
 
 			pboPath := createManualPBOWithEntryPath(t, tc.entryPath, []byte("payload"))
+
 			r, err := Open(pboPath)
 			if err != nil {
 				t.Fatal(err)
 			}
+
 			defer func() { _ = r.Close() }()
 
 			err = r.Extract(context.Background(), destination, ExtractOptions{
@@ -101,6 +107,7 @@ func TestExtract_RootContainsSymlinks(t *testing.T) {
 				if readErr != nil {
 					t.Fatalf("read outside target: %v", readErr)
 				}
+
 				if string(got) != "outside" {
 					t.Fatalf("outside target changed to %q", got)
 				}
@@ -117,22 +124,27 @@ func TestExtract_RootFollowsSymlinksWithinRoot(t *testing.T) {
 	base := t.TempDir()
 	destination := filepath.Join(base, "destination")
 	targetDir := filepath.Join(destination, "target")
+
 	if err := os.MkdirAll(targetDir, 0o750); err != nil {
 		t.Fatal(err)
 	}
+
 	linkTarget, err := filepath.Rel(destination, targetDir)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if err := os.Symlink(linkTarget, filepath.Join(destination, "alias")); err != nil {
 		t.Skipf("symlink creation is unavailable: %v", err)
 	}
 
 	pboPath := createManualPBOWithEntryPath(t, "alias/payload.txt", []byte("inside"))
+
 	r, err := Open(pboPath)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	defer func() { _ = r.Close() }()
 
 	if err := r.Extract(context.Background(), destination, ExtractOptions{MaxWorkers: 1}); err != nil {
@@ -143,6 +155,7 @@ func TestExtract_RootFollowsSymlinksWithinRoot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if string(got) != "inside" {
 		t.Fatalf("payload = %q, want inside", got)
 	}
@@ -162,24 +175,29 @@ func TestExtract_CaseSensitiveDirectories(t *testing.T) {
 			return io.NopCloser(strings.NewReader("lower")), nil
 		}},
 	}
+
 	if _, err := PackFile(context.Background(), outPath, inputs, PackOptions{}); err != nil {
 		t.Fatal(err)
 	}
+
 	r, err := Open(outPath)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	defer func() { _ = r.Close() }()
 
 	destination := t.TempDir()
 	if err := r.Extract(context.Background(), destination, ExtractOptions{MaxWorkers: 2}); err != nil {
 		t.Fatal(err)
 	}
+
 	for path, want := range map[string]string{"A/x.txt": "upper", "a/y.txt": "lower"} {
 		got, err := os.ReadFile(filepath.Join(destination, filepath.FromSlash(path)))
 		if err != nil {
 			t.Fatal(err)
 		}
+
 		if string(got) != want {
 			t.Errorf("%s = %q, want %q", path, got, want)
 		}
@@ -188,17 +206,21 @@ func TestExtract_CaseSensitiveDirectories(t *testing.T) {
 
 func TestExtract_TruncateMode(t *testing.T) {
 	pboPath := createManualPBO(t, []byte("hello"))
+
 	r, err := Open(pboPath)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	defer func() { _ = r.Close() }()
 
 	destination := t.TempDir()
 	target := filepath.Join(destination, "a.txt")
+
 	if err := os.WriteFile(target, []byte("stale contents"), 0o600); err != nil {
 		t.Fatal(err)
 	}
+
 	if err := r.Extract(context.Background(), destination, ExtractOptions{
 		MaxWorkers: 1,
 		FileMode:   ExtractFileModeTruncate,
@@ -210,6 +232,7 @@ func TestExtract_TruncateMode(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if string(got) != "hello" {
 		t.Fatalf("truncated output = %q, want hello", got)
 	}
@@ -221,10 +244,12 @@ func TestExtract_RejectsWindowsDeviceNames(t *testing.T) {
 	}
 
 	pboPath := createManualPBOWithEntryPath(t, "NUL", []byte("payload"))
+
 	r, err := Open(pboPath)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	defer func() { _ = r.Close() }()
 
 	err = r.Extract(context.Background(), t.TempDir(), ExtractOptions{
@@ -273,6 +298,7 @@ func TestExtract_ContinueOnErrorReturnsFirstAndExtractsRemaining(t *testing.T) {
 			return io.NopCloser(bytes.NewReader([]byte("C"))), nil
 		}},
 	}
+
 	if _, err := PackFile(context.Background(), outPath, inputs, PackOptions{}); err != nil {
 		t.Fatal(err)
 	}
@@ -281,6 +307,7 @@ func TestExtract_ContinueOnErrorReturnsFirstAndExtractsRemaining(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	defer func() { _ = r.Close() }()
 
 	destination := t.TempDir()
@@ -291,6 +318,7 @@ func TestExtract_ContinueOnErrorReturnsFirstAndExtractsRemaining(t *testing.T) {
 	}
 
 	var completed []string
+
 	err = r.Extract(context.Background(), destination, ExtractOptions{
 		MaxWorkers:      1,
 		FileMode:        ExtractFileModeCreateOnly,
@@ -299,19 +327,25 @@ func TestExtract_ContinueOnErrorReturnsFirstAndExtractsRemaining(t *testing.T) {
 			if written != 1 {
 				t.Errorf("callback bytes = %d, want 1", written)
 			}
+
 			if outputPath != filepath.Join(destination, entry.Path) {
 				t.Errorf("callback path = %q, want %q", outputPath, filepath.Join(destination, entry.Path))
 			}
+
 			completed = append(completed, entry.Path)
 		},
 	})
+
 	if !errors.Is(err, os.ErrExist) {
 		t.Fatalf("expected first create-only error, got %v", err)
 	}
+
 	var pathErr *os.PathError
+
 	if !errors.As(err, &pathErr) {
 		t.Fatalf("expected underlying path error, got %T", err)
 	}
+
 	if pathErr.Path != "a.txt" {
 		t.Fatalf("first error path = %q, want a.txt", pathErr.Path)
 	}
@@ -320,9 +354,11 @@ func TestExtract_ContinueOnErrorReturnsFirstAndExtractsRemaining(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read later entry: %v", err)
 	}
+
 	if !bytes.Equal(got, []byte("C")) {
 		t.Fatalf("later entry = %q, want C", got)
 	}
+
 	if len(completed) != 1 || completed[0] != "c.txt" {
 		t.Fatalf("completed callbacks = %v, want [c.txt]", completed)
 	}
@@ -360,6 +396,7 @@ func TestPrepareExtractWorkItemsRejectsOutputPathCollisions(t *testing.T) {
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
+
 			entries := make([]EntryInfo, len(tc.paths))
 			for i, path := range tc.paths {
 				entries[i].Path = path
@@ -380,10 +417,12 @@ func TestExtractDuplicateRawNamesFailsBeforeWriting(t *testing.T) {
 		{name: "duplicate.txt", data: []byte("first")},
 		{name: "duplicate.txt", data: []byte("second")},
 	})
+
 	reader, err := Open(pboPath)
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
+
 	defer func() { _ = reader.Close() }()
 
 	outputDir := filepath.Join(t.TempDir(), "output")
@@ -391,6 +430,7 @@ func TestExtractDuplicateRawNamesFailsBeforeWriting(t *testing.T) {
 		MaxWorkers: 2,
 		RawNames:   true,
 	})
+
 	if !errors.Is(err, ErrDuplicateEntryPath) {
 		t.Fatalf("Extract error = %v, want ErrDuplicateEntryPath", err)
 	}
@@ -399,6 +439,7 @@ func TestExtractDuplicateRawNamesFailsBeforeWriting(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ReadDir output: %v", err)
 	}
+
 	if len(files) != 0 {
 		t.Fatalf("output contains %d files after collision error, want 0", len(files))
 	}

@@ -75,6 +75,7 @@ func ReadMetadata(path string, limits ReaderLimits) (Metadata, error) {
 	if err != nil {
 		return Metadata{}, err
 	}
+
 	defer func() { _ = file.Close() }()
 
 	return ReadMetadataFromReaderAt(file, size, limits)
@@ -104,12 +105,15 @@ func propertyKeyEqual(left string, right string) bool {
 	for i := 0; i < len(left); i++ {
 		leftChar := left[i]
 		rightChar := right[i]
+
 		if leftChar >= 'A' && leftChar <= 'Z' {
 			leftChar += 'a' - 'A'
 		}
+
 		if rightChar >= 'A' && rightChar <= 'Z' {
 			rightChar += 'a' - 'A'
 		}
+
 		if leftChar != rightChar {
 			return false
 		}
@@ -133,11 +137,14 @@ func propertyValue(headers []HeaderPair, name string) (string, bool) {
 func setProperty(headers []HeaderPair, name string, value string) []HeaderPair {
 	updated := make([]HeaderPair, 0, len(headers)+1)
 	found := false
+
 	for _, header := range headers {
 		if !propertyKeyEqual(header.Key, name) {
 			updated = append(updated, header)
+
 			continue
 		}
+
 		if found {
 			continue
 		}
@@ -146,6 +153,7 @@ func setProperty(headers []HeaderPair, name string, value string) []HeaderPair {
 		updated = append(updated, header)
 		found = true
 	}
+
 	if !found {
 		updated = append(updated, HeaderPair{Key: name, Value: value})
 	}
@@ -199,6 +207,7 @@ func (r *Reader) Version() (string, bool) {
 // Metadata returns the selected properties from the already parsed PBO header.
 func (r *Reader) Metadata() Metadata {
 	var state metadataAccumulator
+
 	if r == nil {
 		return state.metadata
 	}
@@ -249,6 +258,7 @@ func (opts *PackOptions) SetVersion(value string) {
 func (opts *PackOptions) SetFSShadowing(enabled bool) {
 	if enabled {
 		opts.SetProperty(PropertyFSShadowing, "1")
+
 		return
 	}
 
@@ -266,6 +276,7 @@ func (opts *PackOptions) ApplyMetadata(metadata Metadata) {
 	}
 
 	opts.SetPrefix(metadata.Prefix)
+
 	if metadata.Version == "" {
 		opts.DeleteProperty(PropertyVersion)
 	} else {
@@ -303,6 +314,7 @@ func ReadHeadersWithOptions(path string, opts ReaderOptions) ([]HeaderPair, erro
 	if err != nil {
 		return nil, err
 	}
+
 	defer func() { _ = f.Close() }()
 
 	return ReadHeadersFromReaderAtWithOptions(f, size, opts)
@@ -322,6 +334,7 @@ func ReadHeadersFromReaderAtWithOptions(ra io.ReaderAt, size int64, opts ReaderO
 	if ra == nil {
 		return nil, ErrNilReader
 	}
+
 	if size < headerSize {
 		return nil, fmt.Errorf("%w: short header", ErrInvalidHeader)
 	}
@@ -329,12 +342,14 @@ func ReadHeadersFromReaderAtWithOptions(ra io.ReaderAt, size int64, opts ReaderO
 	if err := validateTrailerMode(opts.TrailerMode); err != nil {
 		return nil, err
 	}
+
 	sealed := parseSealedKey(opts.SealedKey).enabled
 
 	_, headers, _, err := parseHeaderSection(ra, size, opts.Limits)
 	if err != nil {
 		return nil, err
 	}
+
 	if sealed && opts.TrailerMode == TrailerModePresent {
 		if size < sealedTrailerSize {
 			return nil, ErrTrailerTooShort
@@ -348,9 +363,11 @@ func ReadHeadersFromReaderAtWithOptions(ra io.ReaderAt, size int64, opts ReaderO
 		}
 
 		var tail [sealedTrailerSize]byte
+
 		if _, err := decoded.ReadAt(tail[:], size-sealedTrailerSize); err != nil {
 			return nil, fmt.Errorf("read trailer candidate: %w", err)
 		}
+
 		if tail[0] != 0 {
 			return nil, ErrInvalidTrailerPrefix
 		}
@@ -378,6 +395,7 @@ func ListEntriesWithOptions(path string, opts ReaderOptions) ([]EntryInfo, error
 	if err != nil {
 		return nil, err
 	}
+
 	defer func() { _ = f.Close() }()
 
 	return ListEntriesFromReaderAtWithOptions(f, size, opts)
@@ -395,6 +413,7 @@ func ListEntriesFromReaderAtWithOptions(ra io.ReaderAt, size int64, opts ReaderO
 	if ra == nil {
 		return nil, ErrNilReader
 	}
+
 	if size < headerSize {
 		return nil, fmt.Errorf("%w: short header", ErrInvalidHeader)
 	}
@@ -408,6 +427,7 @@ func ListEntriesFromReaderAtWithOptions(ra io.ReaderAt, size int64, opts ReaderO
 	if err != nil {
 		return nil, err
 	}
+
 	if err := resolveEntryOffsets(parsed.entries, parsed.dataStart, size, opts.OffsetMode); err != nil {
 		return nil, err
 	}
@@ -425,6 +445,7 @@ func openFileWithSize(path string) (*os.File, int64, error) {
 	fi, err := f.Stat()
 	if err != nil {
 		_ = f.Close()
+
 		return nil, 0, fmt.Errorf("stat: %w", err)
 	}
 

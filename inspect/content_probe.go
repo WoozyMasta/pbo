@@ -54,6 +54,7 @@ func probeEntry(
 		if cap(buffer) < readLength {
 			buffer = make([]byte, readLength)
 		}
+
 		buffer = buffer[:readLength]
 	}
 
@@ -66,10 +67,12 @@ func probeEntry(
 
 		_, readErr := io.ReadFull(stream, buffer)
 		closeErr := stream.Close()
+
 		if readErr != nil {
 			// Incomplete evidence must reach Select as an error, not look like a valid unknown probe.
 			return probeDiagnostic{}, buffer, readErr
 		}
+
 		if closeErr != nil {
 			return probeDiagnostic{}, buffer, closeErr
 		}
@@ -77,6 +80,7 @@ func probeEntry(
 
 	diagnostic := analyzeContentPrefix(entry.Path, buffer, limit)
 	diagnostic.probed = true
+
 	return diagnostic, buffer, nil
 }
 
@@ -109,9 +113,11 @@ func readPackedPayload(reader *pbo.Reader, entry pbo.EntryInfo, buffer []byte) (
 
 	_, readErr := io.ReadFull(stream, buffer)
 	closeErr := stream.Close()
+
 	if readErr != nil {
 		return nil, readErr
 	}
+
 	if closeErr != nil {
 		return nil, closeErr
 	}
@@ -123,10 +129,12 @@ func readPackedPayload(reader *pbo.Reader, entry pbo.EntryInfo, buffer []byte) (
 func analyzeContentPrefix(name string, data []byte, limit uint32) probeDiagnostic {
 	required := bimime.RequiredPrefix(name, bimime.ProfileThorough)
 	prefix := data
+
 	if required >= 0 && len(prefix) > required {
 		// BIMIME's extension-specific requirement avoids analyzing irrelevant trailing bytes.
 		prefix = prefix[:required]
 	}
+
 	if uint64(len(prefix)) > uint64(limit) {
 		// Keep caller policy authoritative even when a reusable input buffer is larger.
 		prefix = prefix[:limit]
@@ -183,13 +191,16 @@ func (s *Selection) recordProbe(diagnostic probeDiagnostic) {
 		// Content evidence takes precedence over path-only matching in the aggregate counters.
 		s.statistics.ByContent++
 	}
+
 	if diagnostic.result.ByPath != "" && !hasContentEvidence(diagnostic.result.ByContent) {
 		// Record path-only matches separately; they do not prove the bytes match the extension.
 		s.statistics.PathOnly++
 	}
+
 	if diagnostic.result.Relation == bimime.RelationConflict {
 		s.statistics.Conflict++
 	}
+
 	if diagnostic.result.Has(bimime.FlagIncomplete) {
 		s.statistics.Incomplete++
 	}

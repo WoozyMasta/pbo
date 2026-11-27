@@ -20,6 +20,7 @@ func TestEditorCommit_AddReplaceDeleteDir(t *testing.T) {
 	t.Parallel()
 
 	pboPath := filepath.Join(t.TempDir(), "archive.pbo")
+
 	err := createTestPBO(pboPath, map[string][]byte{
 		"dir/a.txt":      []byte("old-a"),
 		"dir/sub/b.txt":  []byte("old-b"),
@@ -78,6 +79,7 @@ func TestEditorCommit_AddReplaceDeleteDir(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
+
 	defer func() { _ = r.Close() }()
 
 	entries := r.Entries()
@@ -94,6 +96,7 @@ func TestEditorCommit_AddReplaceDeleteDir(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ReadEntry replaced: %v", err)
 	}
+
 	if string(replacedData) != "new-a" {
 		t.Fatalf("replaced payload=%q, want %q", replacedData, "new-a")
 	}
@@ -102,6 +105,7 @@ func TestEditorCommit_AddReplaceDeleteDir(t *testing.T) {
 	if added == nil {
 		t.Fatal("new\\new.txt must exist after add")
 	}
+
 	if !added.IsCompressed() {
 		t.Fatal("added txt entry must be compressed by edit PackOptions")
 	}
@@ -111,6 +115,7 @@ func TestEditorCommit_ReplaceMissingPathFailsAndRestoresSource(t *testing.T) {
 	t.Parallel()
 
 	pboPath := filepath.Join(t.TempDir(), "archive.pbo")
+
 	err := createTestPBO(pboPath, map[string][]byte{
 		"a.txt": []byte("orig"),
 	}, PackOptions{})
@@ -142,6 +147,7 @@ func TestEditorCommit_ReplaceMissingPathFailsAndRestoresSource(t *testing.T) {
 	if err != nil {
 		t.Fatalf("readEntryFromFile: %v", err)
 	}
+
 	if string(got) != "orig" {
 		t.Fatalf("restored payload=%q, want %q", got, "orig")
 	}
@@ -151,6 +157,7 @@ func TestEditorCommit_InputOpenErrorLeavesSourceUntouched(t *testing.T) {
 	t.Parallel()
 
 	pboPath := filepath.Join(t.TempDir(), "archive.pbo")
+
 	err := createTestPBO(pboPath, map[string][]byte{
 		"a.txt": []byte("orig"),
 	}, PackOptions{})
@@ -187,6 +194,7 @@ func TestEditorCommit_InputOpenErrorLeavesSourceUntouched(t *testing.T) {
 	if readErr != nil {
 		t.Fatalf("readEntryFromFile: %v", readErr)
 	}
+
 	if string(got) != "orig" {
 		t.Fatalf("restored payload=%q, want %q", got, "orig")
 	}
@@ -195,9 +203,11 @@ func TestEditorCommit_InputOpenErrorLeavesSourceUntouched(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read source archive after failed commit: %v", err)
 	}
+
 	if !bytes.Equal(current, original) {
 		t.Fatal("failed commit changed source archive bytes")
 	}
+
 	if _, err := os.Stat(pboPath + ".bak"); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("failed commit created a backup, stat err=%v", err)
 	}
@@ -210,6 +220,7 @@ func TestEditorCommit_BackupKeepPolicies(t *testing.T) {
 		t.Parallel()
 
 		pboPath := filepath.Join(t.TempDir(), "archive.pbo")
+
 		err := createTestPBO(pboPath, map[string][]byte{
 			"a.txt": []byte("v0"),
 		}, PackOptions{})
@@ -245,6 +256,7 @@ func TestEditorCommit_BackupKeepPolicies(t *testing.T) {
 		t.Parallel()
 
 		pboPath := filepath.Join(t.TempDir(), "archive.pbo")
+
 		err := createTestPBO(pboPath, map[string][]byte{
 			"a.txt": []byte("v0"),
 		}, PackOptions{})
@@ -282,6 +294,7 @@ func TestEditorCommit_BackupKeepPolicies(t *testing.T) {
 		if err != nil {
 			t.Fatalf("read current bak: %v", err)
 		}
+
 		if string(currentBak) != "v1" {
 			t.Fatalf("current bak payload=%q, want %q", currentBak, "v1")
 		}
@@ -290,6 +303,7 @@ func TestEditorCommit_BackupKeepPolicies(t *testing.T) {
 		if err != nil {
 			t.Fatalf("read previous bak: %v", err)
 		}
+
 		if string(previousBak) != "v0" {
 			t.Fatalf("previous bak payload=%q, want %q", previousBak, "v0")
 		}
@@ -317,12 +331,15 @@ func TestEditorCommit_PreservesRawEntryOrderAndPackedBytes(t *testing.T) {
 	if err != nil {
 		t.Fatalf("OpenEditor: %v", err)
 	}
+
 	if err := editor.Replace(editorInputForTest("target.txt", []byte("new"))); err != nil {
 		t.Fatalf("Replace: %v", err)
 	}
+
 	if err := editor.Add(editorInputForTest("new.txt", []byte("added"))); err != nil {
 		t.Fatalf("Add: %v", err)
 	}
+
 	if _, err := editor.Commit(context.Background()); err != nil {
 		t.Fatalf("Commit: %v", err)
 	}
@@ -331,26 +348,32 @@ func TestEditorCommit_PreservesRawEntryOrderAndPackedBytes(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
+
 	defer func() { _ = r.Close() }()
 
 	entries := r.Entries()
 	wantPaths := []string{"z//odd name.bin", "target.txt", "a.txt", "new.txt"}
+
 	if len(entries) != len(wantPaths) {
 		t.Fatalf("entry count=%d, want %d", len(entries), len(wantPaths))
 	}
+
 	for i, want := range wantPaths {
 		if entries[i].Path != want {
 			t.Fatalf("entry %d path=%q, want raw path %q", i, entries[i].Path, want)
 		}
 	}
+
 	if entries[0].MimeType != MimeCompress || entries[0].OriginalSize != 12 || entries[0].TimeStamp != 1234 {
 		t.Fatalf("untouched metadata changed: %+v", entries[0])
 	}
 
 	var packed bytes.Buffer
+
 	if _, err := r.CopyPackedEntryInfoTo(entries[0], &packed); err != nil {
 		t.Fatalf("CopyPackedEntryInfoTo: %v", err)
 	}
+
 	if !bytes.Equal(packed.Bytes(), untouchedPayload) {
 		t.Fatalf("packed payload=%x, want %x", packed.Bytes(), untouchedPayload)
 	}
@@ -369,9 +392,11 @@ func TestEditorCommit_DuplicatePathsRequireSpecificEntryAPI(t *testing.T) {
 	if err != nil {
 		t.Fatalf("OpenEditor: %v", err)
 	}
+
 	if err := editor.Replace(editorInputForTest("dup.txt", []byte("ambiguous"))); err != nil {
 		t.Fatalf("Replace: %v", err)
 	}
+
 	if _, err := editor.Commit(context.Background()); !errors.Is(err, ErrAmbiguousEntryPath) {
 		t.Fatalf("Commit error=%v, want ErrAmbiguousEntryPath", err)
 	}
@@ -380,9 +405,11 @@ func TestEditorCommit_DuplicatePathsRequireSpecificEntryAPI(t *testing.T) {
 	if err != nil {
 		t.Fatalf("OpenEditor for indexed replacement: %v", err)
 	}
+
 	if err := editor.ReplaceAt(1, editorInputForTest("dup.txt", []byte("second-updated"))); err != nil {
 		t.Fatalf("ReplaceAt: %v", err)
 	}
+
 	if _, err := editor.Commit(context.Background()); err != nil {
 		t.Fatalf("Commit indexed replacement: %v", err)
 	}
@@ -391,30 +418,38 @@ func TestEditorCommit_DuplicatePathsRequireSpecificEntryAPI(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
+
 	defer func() { _ = r.Close() }()
 
 	entries := r.Entries()
 	if len(entries) != 2 {
 		t.Fatalf("entry count=%d, want 2", len(entries))
 	}
+
 	firstReader, err := r.OpenEntryInfo(entries[0])
 	if err != nil {
 		t.Fatalf("OpenEntryInfo first: %v", err)
 	}
+
 	first, err := io.ReadAll(firstReader)
 	_ = firstReader.Close()
+
 	if err != nil {
 		t.Fatalf("read first duplicate: %v", err)
 	}
+
 	secondReader, err := r.OpenEntryInfo(entries[1])
 	if err != nil {
 		t.Fatalf("OpenEntryInfo second: %v", err)
 	}
+
 	second, err := io.ReadAll(secondReader)
 	_ = secondReader.Close()
+
 	if err != nil {
 		t.Fatalf("read second duplicate: %v", err)
 	}
+
 	if string(first) != "first" || string(second) != "second-updated" {
 		t.Fatalf("duplicate payloads=(%q, %q), want (first, second-updated)", first, second)
 	}
@@ -441,12 +476,15 @@ func TestEditorCommit_PreservesAndMutatesProperties(t *testing.T) {
 	if err != nil {
 		t.Fatalf("OpenEditor: %v", err)
 	}
+
 	if err := editor.SetProperty("author", "explicit"); err != nil {
 		t.Fatalf("SetProperty: %v", err)
 	}
+
 	if err := editor.DeleteProperty("remove"); err != nil {
 		t.Fatalf("DeleteProperty: %v", err)
 	}
+
 	if _, err := editor.Commit(context.Background()); err != nil {
 		t.Fatalf("Commit: %v", err)
 	}
@@ -455,6 +493,7 @@ func TestEditorCommit_PreservesAndMutatesProperties(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ReadHeaders: %v", err)
 	}
+
 	want := []HeaderPair{
 		{Key: "prefix", Value: `source\prefix`},
 		{Key: "author", Value: "explicit"},
@@ -478,9 +517,11 @@ func TestEditorCommit_ClearProperties(t *testing.T) {
 	if err != nil {
 		t.Fatalf("OpenEditor: %v", err)
 	}
+
 	if err := editor.ClearProperties(); err != nil {
 		t.Fatalf("ClearProperties: %v", err)
 	}
+
 	if _, err := editor.Commit(context.Background()); err != nil {
 		t.Fatalf("Commit: %v", err)
 	}
@@ -489,6 +530,7 @@ func TestEditorCommit_ClearProperties(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ReadHeaders: %v", err)
 	}
+
 	if len(headers) != 0 {
 		t.Fatalf("headers=%+v, want none", headers)
 	}
@@ -503,6 +545,7 @@ func TestBuildEditPlan_DeleteDirRespectsPathBoundary(t *testing.T) {
 		{Path: "dir/submarine/file.txt"},
 		{Path: "other/file.txt"},
 	}
+
 	plan, err := buildEditPlan(entries, []editOperation{{
 		kind:  editOperationDeleteDir,
 		paths: []string{"dir/sub"},
@@ -515,6 +558,7 @@ func TestBuildEditPlan_DeleteDirRespectsPathBoundary(t *testing.T) {
 	if len(plan) != len(wantPaths) {
 		t.Fatalf("plan length=%d, want %d", len(plan), len(wantPaths))
 	}
+
 	for i, want := range wantPaths {
 		if plan[i].path != want {
 			t.Fatalf("plan[%d].path=%q, want %q", i, plan[i].path, want)
@@ -526,6 +570,7 @@ func createTestPBO(path string, files map[string][]byte, opts PackOptions) error
 	inputs := make([]Input, 0, len(files))
 	for filePath, payload := range files {
 		localPath := filePath
+
 		localPayload := append([]byte(nil), payload...)
 		inputs = append(inputs, Input{
 			Path: localPath,
@@ -537,6 +582,7 @@ func createTestPBO(path string, files map[string][]byte, opts PackOptions) error
 	}
 
 	_, err := PackFile(context.Background(), path, inputs, opts)
+
 	return err
 }
 
@@ -554,29 +600,36 @@ func writeRawEditorArchive(t *testing.T, path string, headers []HeaderPair, entr
 	t.Helper()
 
 	var archive bytes.Buffer
+
 	fixedHeader := make([]byte, headerSize)
 	binary.LittleEndian.PutUint32(fixedHeader[1:5], uint32(MimeHeader))
 	archive.Write(fixedHeader)
+
 	for _, header := range headers {
 		archive.WriteString(header.Key)
 		archive.WriteByte(0)
 		archive.WriteString(header.Value)
 		archive.WriteByte(0)
 	}
+
 	archive.WriteByte(0)
 
 	for _, entry := range entries {
 		archive.WriteString(entry.path)
 		archive.WriteByte(0)
+
 		var fields [20]byte
+
 		binary.LittleEndian.PutUint32(fields[0:4], uint32(entry.mime))
 		binary.LittleEndian.PutUint32(fields[4:8], entry.originalSize)
 		binary.LittleEndian.PutUint32(fields[12:16], entry.timestamp)
 		binary.LittleEndian.PutUint32(fields[16:20], mustUint32ForTest(t, int64(len(entry.data))))
 		archive.Write(fields[:])
 	}
+
 	archive.WriteByte(0)
 	archive.Write(make([]byte, 20))
+
 	for _, entry := range entries {
 		archive.Write(entry.data)
 	}
@@ -589,6 +642,7 @@ func writeRawEditorArchive(t *testing.T, path string, headers []HeaderPair, entr
 // editorInputForTest returns a repeatable input backed by a copied payload.
 func editorInputForTest(path string, payload []byte) Input {
 	data := append([]byte(nil), payload...)
+
 	return Input{
 		Path: path,
 		Open: func() (io.ReadCloser, error) {
@@ -603,6 +657,7 @@ func equalHeaderPairs(left []HeaderPair, right []HeaderPair) bool {
 	if len(left) != len(right) {
 		return false
 	}
+
 	for i := range left {
 		if left[i] != right[i] {
 			return false
@@ -627,6 +682,7 @@ func readEntryFromFile(path string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+
 	defer func() { _ = r.Close() }()
 
 	return r.ReadEntry("a.txt")

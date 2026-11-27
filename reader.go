@@ -104,16 +104,19 @@ func OpenWithOptions(path string, opts ReaderOptions) (*Reader, error) {
 	fi, err := f.Stat()
 	if err != nil {
 		_ = f.Close()
+
 		return nil, fmt.Errorf("stat: %w", err)
 	}
 
 	r, err := NewReaderFromReaderAtWithOptions(f, fi.Size(), opts)
 	if err != nil {
 		_ = f.Close()
+
 		return nil, err
 	}
 
 	r.file = f
+
 	return r, nil
 }
 
@@ -147,6 +150,7 @@ func (r *Reader) Entries() []EntryInfo {
 
 	entries := make([]EntryInfo, len(r.entries))
 	copy(entries, r.entries)
+
 	return entries
 }
 
@@ -212,6 +216,7 @@ func (r *Reader) Close() error {
 func (r *Reader) SHA1Trailer() ([20]byte, bool) {
 	if r == nil || !r.trailerCandidate {
 		var z [20]byte
+
 		return z, false
 	}
 
@@ -220,21 +225,25 @@ func (r *Reader) SHA1Trailer() ([20]byte, bool) {
 		if _, sealed := r.ra.(*sealedReaderAt); sealed {
 			plainArchive = false
 		}
+
 		if plainArchive {
 			r.trailerStatus.Store(uint32(TrailerStatusVerifying))
 		}
 
 		r.mu.Lock()
 		defer r.mu.Unlock()
+
 		if r.closed {
 			if plainArchive {
 				r.trailerStatus.Store(uint32(TrailerStatusFailed))
 			}
+
 			return
 		}
 
 		got, ok, err := verifySHA1Trailer(r.ra, r.size)
 		r.trailerVerified = err == nil && ok && got == r.sha1Trailer
+
 		if plainArchive {
 			switch {
 			case err != nil:
@@ -251,6 +260,7 @@ func (r *Reader) SHA1Trailer() ([20]byte, bool) {
 
 	if !r.trailerVerified {
 		var z [20]byte
+
 		return z, false
 	}
 
@@ -264,9 +274,11 @@ func (r *Reader) TrailerStatus() TrailerStatus {
 	if r == nil || r.ra == nil {
 		return TrailerStatusUnknown
 	}
+
 	if _, sealed := r.ra.(*sealedReaderAt); sealed {
 		return TrailerStatusUnknown
 	}
+
 	if status := TrailerStatus(r.trailerStatus.Load()); status != TrailerStatusUnknown {
 		return status
 	}
@@ -295,6 +307,7 @@ func (r *Reader) parse(ra io.ReaderAt, size int64, opts ReaderOptions) error {
 	if err := resolveEntryOffsets(r.entries, r.dataStart, size, opts.OffsetMode); err != nil {
 		return err
 	}
+
 	payloadEnd := expectedPayloadEnd(r.entries, r.dataStart)
 
 	trailerCandidate, digest, err := detectPlainTrailer(ra, size, payloadEnd, opts.TrailerMode)
@@ -304,11 +317,13 @@ func (r *Reader) parse(ra io.ReaderAt, size int64, opts ReaderOptions) error {
 
 	r.trailerCandidate = trailerCandidate
 	r.sha1Trailer = digest
+
 	if _, sealed := ra.(*sealedReaderAt); !sealed {
 		status := TrailerStatusAbsent
 		if trailerCandidate {
 			status = TrailerStatusCandidate
 		}
+
 		r.trailerStatus.Store(uint32(status))
 	}
 
@@ -318,6 +333,7 @@ func (r *Reader) parse(ra io.ReaderAt, size int64, opts ReaderOptions) error {
 // detectPlainTrailer applies structural checks without hashing the archive during Open.
 func detectPlainTrailer(ra io.ReaderAt, size, payloadEnd int64, mode TrailerMode) (bool, [20]byte, error) {
 	var digest [20]byte
+
 	if mode == TrailerModeAbsent {
 		return false, digest, nil
 	}
@@ -326,10 +342,12 @@ func detectPlainTrailer(ra io.ReaderAt, size, payloadEnd int64, mode TrailerMode
 		if mode == TrailerModePresent {
 			return false, digest, ErrTrailerTooShort
 		}
+
 		return false, digest, nil
 	}
 
 	var tail [shaSize + 1]byte
+
 	if _, err := ra.ReadAt(tail[:], size-int64(len(tail))); err != nil {
 		return false, digest, fmt.Errorf("read trailer candidate: %w", err)
 	}
@@ -338,6 +356,7 @@ func detectPlainTrailer(ra io.ReaderAt, size, payloadEnd int64, mode TrailerMode
 		if mode == TrailerModePresent {
 			return false, digest, ErrInvalidTrailerPrefix
 		}
+
 		return false, digest, nil
 	}
 
@@ -346,12 +365,14 @@ func detectPlainTrailer(ra io.ReaderAt, size, payloadEnd int64, mode TrailerMode
 	}
 
 	copy(digest[:], tail[1:])
+
 	return true, digest, nil
 }
 
 // expectedPayloadEnd returns the greatest end offset among resolved entries.
 func expectedPayloadEnd(entries []EntryInfo, emptyEnd int64) int64 {
 	end := emptyEnd
+
 	for _, entry := range entries {
 		entryEnd := int64(entry.Offset) + int64(entry.DataSize)
 		if entryEnd > end {
@@ -365,6 +386,7 @@ func expectedPayloadEnd(entries []EntryInfo, emptyEnd int64) int64 {
 // parseRawMetadata reads lossless header and index data shared by Reader and list APIs.
 func parseRawMetadata(ra io.ReaderAt, size int64, limits ReaderLimits) (*Reader, error) {
 	limits.applyDefaults()
+
 	if ra == nil {
 		return nil, ErrNilReader
 	}
@@ -382,18 +404,21 @@ func parseRawMetadata(ra io.ReaderAt, size int64, limits ReaderLimits) (*Reader,
 		headers: headers,
 		entries: make([]EntryInfo, 0, entryCapacity),
 	}
+
 	dataStart, err := parsed.parseEntriesBuffered(ra, tableOffset, size, limits)
 	if err != nil {
 		return nil, err
 	}
 
 	parsed.dataStart = dataStart
+
 	return parsed, nil
 }
 
 // parseHeaderSection parses bounded fixed header and key-value pairs.
 func parseHeaderSection(ra io.ReaderAt, size int64, limits ReaderLimits) ([]byte, []headerPair, int64, error) {
 	headers := make([]headerPair, 0, 4)
+
 	header, offset, err := scanHeaderSection(ra, size, limits, func(key, value string) {
 		headers = append(headers, headerPair{Key: key, Value: value})
 	})
@@ -414,13 +439,16 @@ func scanHeaderSection(
 	if ra == nil {
 		return nil, 0, ErrNilReader
 	}
+
 	if size < headerSize {
 		return nil, 0, fmt.Errorf("%w: short header", ErrInvalidHeader)
 	}
 
 	limits.applyDefaults()
+
 	boundedRA := io.NewSectionReader(ra, 0, size)
 	header := make([]byte, headerSize)
+
 	if _, err := boundedRA.ReadAt(header, 0); err != nil {
 		if err == io.EOF {
 			return nil, 0, fmt.Errorf("%w: short header", ErrInvalidHeader)
@@ -436,6 +464,7 @@ func scanHeaderSection(
 
 	off := int64(headerSize)
 	headerEnd := size
+
 	if remaining := size - off; remaining > limits.MaxHeaderSectionBytes {
 		headerEnd = off + limits.MaxHeaderSectionBytes
 	}
@@ -448,6 +477,7 @@ func scanHeaderSection(
 		}
 
 		off += int64(n)
+
 		if key == "" {
 			break
 		}
@@ -465,6 +495,7 @@ func scanHeaderSection(
 		}
 
 		off += int64(n)
+
 		visit(key, value)
 	}
 
@@ -486,6 +517,7 @@ func readHeaderField(ra io.ReaderAt, sourceSize, headerEnd, offset int64, maxFie
 
 	remaining := max(headerEnd-offset-1, 0)
 	fieldLimit := maxFieldBytes
+
 	if remaining < int64(fieldLimit) {
 		fieldLimit = int(remaining)
 	}
@@ -497,6 +529,7 @@ func readHeaderField(ra io.ReaderAt, sourceSize, headerEnd, offset int64, maxFie
 			ErrReaderLimitExceeded, headerEnd-int64(headerSize),
 		)
 	}
+
 	if errors.Is(err, ErrReaderLimitExceeded) && fieldLimit == maxFieldBytes {
 		return "", 0, fmt.Errorf(
 			"%w: header field exceeds %d bytes",
@@ -516,10 +549,13 @@ func (r *Reader) parseEntriesBuffered(ra io.ReaderAt, tableOffset, size int64, l
 	sr := io.NewSectionReader(ra, tableOffset, size-tableOffset)
 	br := entryTableReaderPool.Get().(*bufio.Reader) //nolint:forcetypeassert // pool contains only *bufio.Reader
 	br.Reset(sr)
+
 	defer entryTableReaderPool.Put(br)
 
 	off := tableOffset
+
 	var spill []byte
+
 	if r.entries == nil {
 		entryCapacity := min(readerInitialEntryCapacity, limits.MaxEntries)
 		r.entries = make([]EntryInfo, 0, entryCapacity)
@@ -532,7 +568,9 @@ func (r *Reader) parseEntriesBuffered(ra io.ReaderAt, tableOffset, size int64, l
 		}
 
 		off += int64(nameBytes)
+
 		var fields [20]byte
+
 		if _, err := io.ReadFull(br, fields[:]); err != nil {
 			return 0, fmt.Errorf("read entry fields: %w", err)
 		}
@@ -570,11 +608,14 @@ func appendEntryInfo(entries []EntryInfo, entry EntryInfo, maxEntries int) []Ent
 		if newCapacity == 0 {
 			newCapacity = readerInitialEntryCapacity
 		}
+
 		if newCapacity > maxEntries || newCapacity < cap(entries) {
 			newCapacity = maxEntries
 		}
+
 		grown := make([]EntryInfo, len(entries), newCapacity)
 		copy(grown, entries)
+
 		entries = grown
 	}
 
@@ -596,6 +637,7 @@ func resolveEntryOffsets(entries []EntryInfo, dataStart int64, totalSize int64, 
 				return err
 			}
 		}
+
 		if !usedStored {
 			if err := assignSequentialOffsets(entries, dataStart); err != nil {
 				return err
@@ -607,6 +649,7 @@ func resolveEntryOffsets(entries []EntryInfo, dataStart int64, totalSize int64, 
 		if err != nil {
 			return fmt.Errorf("%w: %w", ErrInvalidEntryOffset, err)
 		}
+
 		if !usedStored {
 			if err := assignSequentialOffsets(entries, dataStart); err != nil {
 				return err
@@ -651,12 +694,15 @@ func tryAssignStoredOffsets(entries []EntryInfo, dataStart int64, totalSize int6
 	}
 
 	hasMeaningful := false
+
 	for i := range entries {
 		if entries[i].Offset != 0 {
 			hasMeaningful = true
+
 			break
 		}
 	}
+
 	if !hasMeaningful {
 		return false, nil
 	}
@@ -682,6 +728,7 @@ func tryAssignStoredOffsets(entries []EntryInfo, dataStart int64, totalSize int6
 		if tryOffsets(false) {
 			return true, nil
 		}
+
 		if tryOffsets(true) {
 			return true, nil
 		}
@@ -689,6 +736,7 @@ func tryAssignStoredOffsets(entries []EntryInfo, dataStart int64, totalSize int6
 		if tryOffsets(true) {
 			return true, nil
 		}
+
 		if tryOffsets(false) {
 			return true, nil
 		}
@@ -705,6 +753,7 @@ func tryAssignStoredOffsets(entries []EntryInfo, dataStart int64, totalSize int6
 func assignStoredOffsets(entries []EntryInfo, dataStart int64, totalSize int64, absolute bool) error {
 	prev := int64(-1)
 	adjust := dataStart
+
 	if absolute {
 		adjust = 0
 	}
@@ -712,12 +761,15 @@ func assignStoredOffsets(entries []EntryInfo, dataStart int64, totalSize int64, 
 	for i := range entries {
 		raw := int64(entries[i].Offset)
 		resolved := raw + adjust
+
 		if resolved < dataStart {
 			return fmt.Errorf("entry %s offset before data start", entries[i].Path)
 		}
+
 		if resolved < 0 || uint64(resolved) > uint64(math.MaxUint32) {
 			return fmt.Errorf("entry %s offset out of range", entries[i].Path)
 		}
+
 		if resolved < prev {
 			return fmt.Errorf("entry %s offset is not monotonic", entries[i].Path)
 		}
@@ -764,6 +816,7 @@ func readNullTerminatedBuffered(br *bufio.Reader, spill *[]byte, maxBytes int) (
 			if !appendBytesLimited(spill, chunk, maxBytes) {
 				return "", 0, ErrFileNameTooLong
 			}
+
 			continue
 		}
 
@@ -771,6 +824,7 @@ func readNullTerminatedBuffered(br *bufio.Reader, spill *[]byte, maxBytes int) (
 			if len(*spill)+len(chunk) > maxBytes {
 				return "", 0, ErrFileNameTooLong
 			}
+
 			return "", 0, err
 		}
 
@@ -778,6 +832,7 @@ func readNullTerminatedBuffered(br *bufio.Reader, spill *[]byte, maxBytes int) (
 		if len(*spill)+len(segment) > maxBytes {
 			return "", 0, ErrFileNameTooLong
 		}
+
 		if len(*spill) == 0 {
 			return string(segment), consumed, nil
 		}
@@ -795,6 +850,7 @@ func readNullTerminated(ra io.ReaderAt, sourceSize, offset int64, maxBytes int, 
 	if offset < 0 || offset >= sourceSize {
 		return "", 0, io.EOF
 	}
+
 	if maxBytes < 0 {
 		return "", 0, limitErr
 	}
@@ -807,17 +863,22 @@ func readNullTerminated(ra io.ReaderAt, sourceSize, offset int64, maxBytes int, 
 	if maxWireBytes < int(^uint(0)>>1) {
 		maxWireBytes++
 	}
+
 	if available := sourceSize - offset; int64(maxWireBytes) > available {
 		maxWireBytes = int(available)
 	}
+
 	total := 0
+
 	var out []byte
 
 	// Scan larger chunks to avoid one-byte ReadAt calls on large indices.
 	var chunk [readerScanChunkSize]byte
+
 	for total < maxWireBytes {
 		readSize := min(len(chunk), maxWireBytes-total)
 		n, err := ra.ReadAt(chunk[:readSize], offset+int64(total))
+
 		if n > 0 {
 			part := chunk[:n]
 			if idx := bytes.IndexByte(part, 0); idx >= 0 {
@@ -872,8 +933,10 @@ func appendBytesLimited(dst *[]byte, data []byte, maxBytes int) bool {
 		newCapacity = max(newCapacity, needed)
 		grown := make([]byte, len(*dst), newCapacity)
 		copy(grown, *dst)
+
 		*dst = grown
 	}
+
 	*dst = append(*dst, data...)
 
 	return true

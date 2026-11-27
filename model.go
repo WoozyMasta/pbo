@@ -320,9 +320,11 @@ func (opts *ReaderOptions) applyDefaults() {
 	if opts.OffsetMode == "" {
 		opts.OffsetMode = OffsetModeSequential
 	}
+
 	if opts.TrailerMode == "" {
 		opts.TrailerMode = TrailerModeAuto
 	}
+
 	opts.Limits.applyDefaults()
 }
 
@@ -331,15 +333,19 @@ func (limits *ReaderLimits) applyDefaults() {
 	if limits.MaxHeaderSectionBytes <= 0 {
 		limits.MaxHeaderSectionBytes = defaultMaxHeaderSectionBytes
 	}
+
 	if limits.MaxHeaderFieldBytes <= 0 {
 		limits.MaxHeaderFieldBytes = defaultMaxHeaderFieldBytes
 	}
+
 	if limits.MaxEntryNameBytes <= 0 {
 		limits.MaxEntryNameBytes = maxNameLen
 	}
+
 	if limits.MaxHeaderProperties <= 0 {
 		limits.MaxHeaderProperties = defaultMaxHeaderProperties
 	}
+
 	if limits.MaxEntries <= 0 {
 		limits.MaxEntries = defaultMaxEntries
 	}
@@ -359,16 +365,22 @@ func (s TrailerStatus) String() string {
 	switch s {
 	case TrailerStatusAbsent:
 		return "absent"
+
 	case TrailerStatusCandidate:
 		return "candidate"
+
 	case TrailerStatusVerifying:
 		return "verifying"
+
 	case TrailerStatusVerified:
 		return "verified"
+
 	case TrailerStatusInvalid:
 		return "invalid"
+
 	case TrailerStatusFailed:
 		return "failed"
+
 	default:
 		return "unknown"
 	}

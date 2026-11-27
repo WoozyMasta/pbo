@@ -137,6 +137,7 @@ func TestCompressLZSSStreamMatchesSlice(t *testing.T) {
 
 	random := make([]byte, 8192)
 	rng := rand.New(rand.NewSource(42)) //nolint:gosec // A fixed seed keeps test input reproducible.
+
 	if _, err := rng.Read(random); err != nil {
 		t.Fatalf("generate test input: %v", err)
 	}
@@ -155,10 +156,12 @@ func TestCompressLZSSStreamMatchesSlice(t *testing.T) {
 			t.Parallel()
 
 			var stream bytes.Buffer
+
 			inSize, outSize, err := lzss.CompressToWriter(&stream, bytes.NewReader(tc.data), nil)
 			if err != nil {
 				t.Fatalf("lzss.CompressToWriter: %v", err)
 			}
+
 			if inSize != int64(len(tc.data)) {
 				t.Fatalf("input size = %d, want %d", inSize, len(tc.data))
 			}
@@ -167,6 +170,7 @@ func TestCompressLZSSStreamMatchesSlice(t *testing.T) {
 			if err != nil {
 				t.Fatalf("compressLZSS: %v", err)
 			}
+
 			if outSize != int64(len(want)) {
 				t.Fatalf("output size = %d, want %d", outSize, len(want))
 			}
@@ -207,12 +211,14 @@ func TestPack_CompressUnknownSizeHintBranch(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
+
 	defer func() { _ = r.Close() }()
 
 	entries := r.Entries()
 	if len(entries) != 1 {
 		t.Fatalf("len(entries)=%d, want 1", len(entries))
 	}
+
 	if entries[0].IsCompressed() {
 		t.Fatal("entry must stay uncompressed for unknown SizeHint scenario")
 	}
@@ -221,6 +227,7 @@ func TestPack_CompressUnknownSizeHintBranch(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ReadEntry: %v", err)
 	}
+
 	if !bytes.Equal(got, payload) {
 		t.Fatalf("payload mismatch after roundtrip")
 	}

@@ -51,9 +51,11 @@ func (s Selection) Statistics() Statistics {
 // View builds display paths after selection without changing raw match identity.
 func View(selection Selection, opts ViewOptions) ([]ViewEntry, error) {
 	var safeEntries []pbo.EntryInfo
+
 	if opts.FilesystemSafe {
 		// Sanitize the complete selection at once so collisions are resolved against every retained path.
 		var err error
+
 		safeEntries, err = pbo.SanitizeEntries(selection.entries)
 		if err != nil {
 			return nil, err
@@ -61,8 +63,12 @@ func View(selection Selection, opts ViewOptions) ([]ViewEntry, error) {
 	}
 
 	view := make([]ViewEntry, len(selection.entries))
-	var usedPaths map[string]struct{}
-	var nextSuffix map[string]int
+
+	var (
+		usedPaths  map[string]struct{}
+		nextSuffix map[string]int
+	)
+
 	if opts.ControlChars && !opts.FilesystemSafe {
 		// Display-only sanitation can also collapse distinct names, so track collisions it introduces.
 		usedPaths = make(map[string]struct{}, len(selection.entries))
@@ -71,6 +77,7 @@ func View(selection Selection, opts ViewOptions) ([]ViewEntry, error) {
 
 	for index, rawEntry := range selection.entries {
 		displayPath := rawEntry.Path
+
 		switch {
 		case opts.FilesystemSafe:
 			// Filesystem-safe projection owns sanitation and collision handling when both modes are requested.
@@ -138,12 +145,15 @@ func pathHasPrefix(rawPath, prefix, prefixWithSlash string) bool {
 		for index := 0; index < len(prefix); index++ {
 			pathByte := rawPath[index]
 			prefixByte := prefix[index]
+
 			if pathByte == '\\' {
 				pathByte = '/'
 			}
+
 			if pathByte >= 'A' && pathByte <= 'Z' {
 				pathByte += 'a' - 'A'
 			}
+
 			if pathByte != prefixByte {
 				return false
 			}
@@ -155,6 +165,7 @@ func pathHasPrefix(rawPath, prefix, prefixWithSlash string) bool {
 
 	// Dot segments, roots, whitespace edges, and repeated separators need the canonical normalizer.
 	normalizedPath := asciiLower(pbo.NormalizePath(rawPath))
+
 	return normalizedPath == prefix || strings.HasPrefix(normalizedPath, prefixWithSlash)
 }
 
@@ -166,6 +177,7 @@ func isDirectlyMatchablePath(value string) bool {
 	}
 
 	segmentStart := 0
+
 	for index := 0; index <= len(value); index++ {
 		if index < len(value) && value[index] != '/' && value[index] != '\\' {
 			continue
@@ -186,13 +198,16 @@ func isDirectlyMatchablePath(value string) bool {
 // sanitizeControlPath converts control and format runes in normalized display paths.
 func sanitizeControlPath(value string) string {
 	value = pbo.NormalizePath(value)
+
 	var builder strings.Builder
+
 	builder.Grow(len(value))
 
 	for _, current := range value {
 		if unicode.IsControl(current) || unicode.In(current, unicode.Cf) || current == '\uFFFD' {
 			// Replace invisible or invalid runes so displayed paths remain legible and distinguishable.
 			builder.WriteByte('_')
+
 			continue
 		}
 
@@ -212,6 +227,7 @@ func makeDisplayPathUnique(value string, used map[string]struct{}, nextSuffix ma
 	key := strings.ToLower(value)
 	if _, exists := used[key]; !exists {
 		used[key] = struct{}{}
+
 		return value
 	}
 
@@ -226,6 +242,7 @@ func makeDisplayPathUnique(value string, used map[string]struct{}, nextSuffix ma
 		base := strings.TrimSuffix(name, ext)
 		candidateName := fmt.Sprintf("%s~%d%s", base, suffix, ext)
 		candidate := candidateName
+
 		if dir != "." {
 			candidate = path.Join(dir, candidateName)
 		}

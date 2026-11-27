@@ -25,10 +25,12 @@ func TestSelectMetadataFiltersPreserveRawIdentityWithoutPayloadReads(t *testing.
 		{name: "scripts2/main.c", data: []byte("neighbor")},
 		{name: "scripts/тест.c", data: []byte("unicode")},
 	})
+
 	reader, err := pbo.NewReaderFromReaderAt(readerAt, archiveSize)
 	if err != nil {
 		t.Fatalf("NewReaderFromReaderAt: %v", err)
 	}
+
 	t.Cleanup(func() { _ = reader.Close() })
 	readerAt.reset()
 
@@ -43,6 +45,7 @@ func TestSelectMetadataFiltersPreserveRawIdentityWithoutPayloadReads(t *testing.
 	if err != nil {
 		t.Fatalf("Select: %v", err)
 	}
+
 	if readerAt.readCalls() != 0 {
 		t.Fatalf("Select performed %d payload ReaderAt reads", readerAt.readCalls())
 	}
@@ -51,9 +54,11 @@ func TestSelectMetadataFiltersPreserveRawIdentityWithoutPayloadReads(t *testing.
 	if len(matches) != 1 || matches[0].SourceIndex != 1 || matches[0].Raw.Path != `scripts\sub\main.c` {
 		t.Fatalf("matches = %#v, want source index 1 with raw path", matches)
 	}
+
 	if stats := selection.Statistics(); stats != (inspect.Statistics{Visited: 4, Selected: 1, Excluded: 3}) {
 		t.Fatalf("Statistics = %#v", stats)
 	}
+
 	if got := selection.Entries()[0].Path; got != `scripts\sub\main.c` {
 		t.Fatalf("Entries path = %q, want original path", got)
 	}
@@ -71,6 +76,7 @@ func TestSelectSkipRulesKeepEmptyOriginalSizeCprsByDefault(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Select defaults: %v", err)
 	}
+
 	if len(all.Matches()) != 4 {
 		t.Fatalf("default matches = %d, want 4", len(all.Matches()))
 	}
@@ -82,6 +88,7 @@ func TestSelectSkipRulesKeepEmptyOriginalSizeCprsByDefault(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Select skip rules: %v", err)
 	}
+
 	matches := filtered.Matches()
 	if len(matches) != 2 || matches[0].Raw.Path != "empty-cprs.bin" || matches[1].Raw.Path != "keep.c" {
 		t.Fatalf("filtered matches = %#v, want empty-cprs.bin and keep.c", matches)
@@ -91,6 +98,7 @@ func TestSelectSkipRulesKeepEmptyOriginalSizeCprsByDefault(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Select with SkipEmpty: %v", err)
 	}
+
 	if len(compressed.Matches()) != 3 || compressed.Matches()[0].Raw.Path != "empty-cprs.bin" {
 		t.Fatalf("SkipEmpty dropped zero OriginalSize Cprs: %#v", compressed.Matches())
 	}
@@ -103,6 +111,7 @@ func TestSelectSizeBoundsAreInclusive(t *testing.T) {
 		{name: "estimated-6", originalSize: 6, data: []byte("x")},
 		{name: "stored-fallback-5", data: []byte("12345")},
 	})
+
 	selection, err := inspect.Select(context.Background(), reader, inspect.Options{
 		MinEstimatedSize: 5,
 		MaxEstimatedSize: 5,
@@ -124,6 +133,7 @@ func TestSelectSizeBoundsAreInclusive(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Select stored range: %v", err)
 	}
+
 	if matches := selection.Matches(); len(matches) != 1 || matches[0].SourceIndex != 3 {
 		t.Fatalf("stored size matches = %#v, want index 3", matches)
 	}
@@ -141,6 +151,7 @@ func TestSelectPrefixUsesRawNormalizedASCIIFoldedPath(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Select scripts: %v", err)
 	}
+
 	if len(selection.Matches()) != 1 || selection.Matches()[0].SourceIndex != 0 {
 		t.Fatalf("scripts selection = %#v", selection.Matches())
 	}
@@ -149,6 +160,7 @@ func TestSelectPrefixUsesRawNormalizedASCIIFoldedPath(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Select Unicode prefix: %v", err)
 	}
+
 	if len(unicodeSelection.Matches()) != 1 || unicodeSelection.Matches()[0].SourceIndex != 2 {
 		t.Fatalf("Unicode prefix selection = %#v", unicodeSelection.Matches())
 	}
@@ -160,10 +172,12 @@ func TestSelectPrefixNormalizesDotSegmentsAndWhitespace(t *testing.T) {
 		{name: "/scripts/b.c", data: []byte("b")},
 		{name: "scripts2/c.c", data: []byte("c")},
 	})
+
 	selection, err := inspect.Select(context.Background(), reader, inspect.Options{PathPrefix: " .\\scripts\\ "})
 	if err != nil {
 		t.Fatalf("Select: %v", err)
 	}
+
 	if len(selection.Matches()) != 2 || selection.Matches()[0].SourceIndex != 0 ||
 		selection.Matches()[1].SourceIndex != 1 {
 		t.Fatalf("normalized prefix matches = %#v", selection.Matches())
@@ -175,10 +189,12 @@ func TestSelectASCIIOnlyUsesRawPathBytes(t *testing.T) {
 		{name: "scripts/main.c", data: []byte("a")},
 		{name: "scripts/тест.c", data: []byte("b")},
 	})
+
 	selection, err := inspect.Select(context.Background(), reader, inspect.Options{ASCIIOnly: true})
 	if err != nil {
 		t.Fatalf("Select: %v", err)
 	}
+
 	if len(selection.Matches()) != 1 || selection.Matches()[0].Raw.Path != "scripts/main.c" {
 		t.Fatalf("ASCII-only matches = %#v", selection.Matches())
 	}
@@ -191,6 +207,7 @@ func TestViewSanitizesSelectedSetAndPreservesRawIdentity(t *testing.T) {
 		{name: "data/a:b.txt", data: []byte("first")},
 		{name: "data/a?b.txt", data: []byte("second")},
 	})
+
 	selection, err := inspect.Select(context.Background(), reader, inspect.Options{PathPrefix: "DATA"})
 	if err != nil {
 		t.Fatalf("Select: %v", err)
@@ -206,13 +223,16 @@ func TestViewSanitizesSelectedSetAndPreservesRawIdentity(t *testing.T) {
 		if view[index].DisplayPath != want {
 			t.Errorf("view[%d].DisplayPath = %q, want %q", index, view[index].DisplayPath, want)
 		}
+
 		if view[index].Raw.Path != selection.Matches()[index].Raw.Path {
 			t.Errorf("view[%d] changed raw path: %q", index, view[index].Raw.Path)
 		}
+
 		if view[index].ParentPath != "data" {
 			t.Errorf("view[%d].ParentPath = %q, want data", index, view[index].ParentPath)
 		}
 	}
+
 	if selection.Entries()[1].Path != "data/a:b.txt" {
 		t.Fatal("View modified the selection's raw entries")
 	}
@@ -223,6 +243,7 @@ func TestViewSanitizesSelectedSetAndPreservesRawIdentity(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("Extract selected entries: %v", err)
 	}
+
 	for _, displayPath := range wantPaths {
 		if _, err := os.Stat(filepath.Join(destination, filepath.FromSlash(displayPath))); err != nil {
 			t.Errorf("Extract did not create view path %q: %v", displayPath, err)
@@ -239,6 +260,7 @@ func TestViewControlCharsRetainsOriginalPath(t *testing.T) {
 		{name: "a_.txt", data: []byte("fourth")},
 		{name: invalidUTF8, data: []byte("fifth")},
 	})
+
 	selection, err := inspect.Select(context.Background(), reader, inspect.Options{})
 	if err != nil {
 		t.Fatalf("Select: %v", err)
@@ -254,6 +276,7 @@ func TestViewControlCharsRetainsOriginalPath(t *testing.T) {
 		if view[index].DisplayPath != want[index] {
 			t.Errorf("view[%d].DisplayPath = %q, want %q", index, view[index].DisplayPath, want[index])
 		}
+
 		if view[index].Raw.Path != selection.Matches()[index].Raw.Path {
 			t.Errorf("view[%d] changed raw path", index)
 		}
@@ -265,6 +288,7 @@ func TestSelectDuplicateNamesKeepPhysicalIdentity(t *testing.T) {
 		{name: "duplicate.txt", data: []byte("first")},
 		{name: "duplicate.txt", data: []byte("second")},
 	})
+
 	selection, err := inspect.Select(context.Background(), reader, inspect.Options{})
 	if err != nil {
 		t.Fatalf("Select: %v", err)
@@ -283,9 +307,11 @@ func TestSelectDuplicateNamesKeepPhysicalIdentity(t *testing.T) {
 
 		got, err := io.ReadAll(stream)
 		_ = stream.Close()
+
 		if err != nil {
 			t.Fatalf("read entry %d: %v", index, err)
 		}
+
 		if string(got) != want {
 			t.Errorf("entry %d = %q, want %q", index, got, want)
 		}
@@ -302,6 +328,7 @@ func TestSelectDuplicateNamesKeepPhysicalIdentity(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read extracted duplicate: %v", err)
 	}
+
 	if string(got) != "second" {
 		t.Fatalf("extracted duplicate = %q, want second", got)
 	}
@@ -309,6 +336,7 @@ func TestSelectDuplicateNamesKeepPhysicalIdentity(t *testing.T) {
 
 func TestEmptySelectionIsSafeForExtract(t *testing.T) {
 	reader := openTestReader(t, []archiveEntry{{name: "keep.txt", data: []byte("data")}})
+
 	selection, err := inspect.Select(context.Background(), reader, inspect.Options{PathPrefix: "missing"})
 	if err != nil {
 		t.Fatalf("Select: %v", err)
@@ -323,6 +351,7 @@ func TestEmptySelectionIsSafeForExtract(t *testing.T) {
 	if err := reader.Extract(context.Background(), destination, pbo.ExtractOptions{Entries: entries}); err != nil {
 		t.Fatalf("Extract empty selection: %v", err)
 	}
+
 	if _, err := os.Stat(destination); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("destination stat error = %v, want not-exist", err)
 	}
@@ -337,6 +366,7 @@ func TestSelectValidatesOptionsAndContext(t *testing.T) {
 	}
 
 	var nilContext context.Context
+
 	if _, err := inspect.Select(
 		nilContext, reader, inspect.Options{},
 	); !errors.Is(err, inspect.ErrNilContext) {
@@ -365,6 +395,7 @@ func TestSelectValidatesOptionsAndContext(t *testing.T) {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
+
 	if _, err := inspect.Select(ctx, reader, inspect.Options{}); !errors.Is(err, context.Canceled) {
 		t.Fatalf("canceled Select error = %v, want context.Canceled", err)
 	}
@@ -400,6 +431,7 @@ func (r *countingReaderAt) ReadAt(dst []byte, offset int64) (int, error) {
 	r.calls++
 	r.readOffsets = append(r.readOffsets, offset)
 	r.readSizes = append(r.readSizes, len(dst))
+
 	if r.failAt && offset >= r.failOffset {
 		return 0, errInjectedPayloadRead
 	}
@@ -421,17 +453,22 @@ func (r *countingReaderAt) readCalls() int {
 
 func newCountingArchive(t *testing.T, entries []archiveEntry) (*countingReaderAt, int64) {
 	t.Helper()
+
 	data := buildArchive(t, entries)
+
 	return &countingReaderAt{reader: bytes.NewReader(data)}, int64(len(data))
 }
 
 func openTestReader(t *testing.T, entries []archiveEntry) *pbo.Reader {
 	t.Helper()
+
 	data := buildArchive(t, entries)
+
 	reader, err := pbo.NewReaderFromReaderAt(bytes.NewReader(data), int64(len(data)))
 	if err != nil {
 		t.Fatalf("NewReaderFromReaderAt: %v", err)
 	}
+
 	t.Cleanup(func() { _ = reader.Close() })
 
 	return reader
@@ -439,7 +476,9 @@ func openTestReader(t *testing.T, entries []archiveEntry) *pbo.Reader {
 
 func buildArchive(t *testing.T, entries []archiveEntry) []byte {
 	t.Helper()
+
 	const headerSize = 21
+
 	buffer := bytes.NewBuffer(make([]byte, 0, headerSize+1+len(entries)*32))
 	header := make([]byte, headerSize)
 	binary.LittleEndian.PutUint32(header[1:5], uint32(pbo.MimeHeader))
@@ -449,6 +488,7 @@ func buildArchive(t *testing.T, entries []archiveEntry) []byte {
 	for _, entry := range entries {
 		buffer.WriteString(entry.name)
 		buffer.WriteByte(0)
+
 		fields := make([]byte, 20)
 		binary.LittleEndian.PutUint32(fields[0:4], uint32(entry.mime))
 		binary.LittleEndian.PutUint32(fields[4:8], entry.originalSize)
@@ -459,6 +499,7 @@ func buildArchive(t *testing.T, entries []archiveEntry) []byte {
 
 	buffer.WriteByte(0)
 	buffer.Write(make([]byte, 20))
+
 	for _, entry := range entries {
 		buffer.Write(entry.data)
 	}

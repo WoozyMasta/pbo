@@ -163,6 +163,7 @@ func svgRoot(tree *inventory.Tree, prefix string) (*inventory.PrefixNode, string
 	if prefix == "" || prefix == "/" {
 		return node, "", nil
 	}
+
 	if !validSVGPrefix(prefix) {
 		return nil, "", fmt.Errorf("select SVG prefix %q: %w", prefix, fs.ErrInvalid)
 	}
@@ -170,16 +171,21 @@ func svgRoot(tree *inventory.Tree, prefix string) (*inventory.PrefixNode, string
 	parts := strings.Split(pbo.NormalizePath(prefix), "/")
 	for index, name := range parts {
 		var found *inventory.PrefixNode
+
 		foldedName := strings.ToLower(name)
+
 		for _, child := range node.Children {
 			if strings.ToLower(child.Name) == foldedName {
 				found = child
+
 				break
 			}
 		}
+
 		if found == nil {
 			return nil, "", fmt.Errorf("select SVG prefix %q: %w", prefix, fs.ErrNotExist)
 		}
+
 		node = found
 		parts[index] = node.Name
 	}
@@ -223,18 +229,21 @@ func layoutSVG(tree *inventory.Tree, root *inventory.PrefixNode, prefix string, 
 	}
 
 	document.addTreeHeader()
+
 	pending := []svgBranch{{node: root, parent: -1}}
 	for len(pending) != 0 {
 		branch := pending[len(pending)-1]
 		pending = pending[:len(pending)-1]
 		row := len(document.Rows)
 		name := branch.node.Name
+
 		if branch.parent < 0 {
 			name = prefix
 		}
 
 		label := name + " [" + formatSVGArchiveCounts(branch.node.PBOCount, branch.node.EBOCount) + "]"
 		shadowing := branch.node.FSShadowingCount != 0
+
 		if shadowing {
 			label += fmt.Sprintf(" [%d fsShadowing]", branch.node.FSShadowingCount)
 		}
@@ -281,16 +290,20 @@ func layoutSVG(tree *inventory.Tree, root *inventory.PrefixNode, prefix string, 
 	}
 
 	document.Height = document.TreeY + (len(document.Rows)-1)*svgRowStep + svgRowHeight + svgMargin
+
 	return document
 }
 
 // collectArchives gathers inventory records for SVG-only summaries and audits.
 func collectArchives(root *inventory.PrefixNode) []inventory.Archive {
 	var archives []inventory.Archive
+
 	pending := []*inventory.PrefixNode{root}
+
 	for len(pending) != 0 {
 		node := pending[len(pending)-1]
 		pending = pending[:len(pending)-1]
+
 		archives = append(archives, node.Archives...)
 		pending = append(pending, node.Children...)
 	}
@@ -309,11 +322,13 @@ func (document *svgDocument) addTreeHeader() {
 // sumEBOBytes totals EBO sizes below a selected prefix for the SVG summary.
 func sumEBOBytes(root *inventory.PrefixNode) uint64 {
 	var size uint64
+
 	pending := []*inventory.PrefixNode{root}
 
 	for len(pending) != 0 {
 		node := pending[len(pending)-1]
 		pending = pending[:len(pending)-1]
+
 		for _, archive := range node.Archives {
 			if archive.Kind == inventory.KindEBO {
 				size += uint64(max(archive.SizeBytes, 0))
@@ -332,6 +347,7 @@ func (document *svgDocument) addArchive(archive inventory.Archive, parent, depth
 	if archive.Source != "" {
 		label = archive.Source + " | " + label
 	}
+
 	if archive.FSShadowing {
 		label = "[fsShadowing] " + label
 	}
@@ -405,6 +421,7 @@ func formatSVGSize(size uint64) string {
 	units := [...]string{"KiB", "MiB", "GiB", "TiB", "PiB", "EiB"}
 	value := float64(size) / 1024
 	unit := 0
+
 	for value >= 1024 && unit < len(units)-1 {
 		value /= 1024
 		unit++
@@ -428,6 +445,7 @@ func compactSVGLabel(label string) string {
 		if count == svgLabelLimit-3 {
 			cut = index
 		}
+
 		if count == svgLabelLimit {
 			return label[:cut] + "..."
 		}
@@ -441,6 +459,7 @@ func compactSVGLabel(label string) string {
 // escapeSVGText escapes untrusted archive labels for use in XML character data.
 func escapeSVGText(value string) string {
 	var escaped strings.Builder
+
 	_ = xml.EscapeText(&escaped, []byte(value))
 
 	return escaped.String()

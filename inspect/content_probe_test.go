@@ -24,6 +24,7 @@ func TestSelectContentProbePreservesContentEvidenceAndText(t *testing.T) {
 		{name: "wrong.png", data: append([]byte("ODOL"), bytes.Repeat([]byte{0}, 156)...)},
 		{name: "script.paa", data: textPayload},
 	})
+
 	selection, err := inspect.Select(
 		context.Background(), reader, inspect.Options{ProbeContentType: true},
 	)
@@ -76,6 +77,7 @@ func TestSelectBinaryPoliciesRequireCompleteEvidence(t *testing.T) {
 		{name: "short.bin", data: []byte{0}},
 		{name: "known.bin", data: append([]byte("\x89PNG\r\n\x1a\n"), bytes.Repeat([]byte{0}, 152)...)},
 	})
+
 	selection, err := inspect.Select(context.Background(), reader, inspect.Options{
 		ProbeContentType:  true,
 		SkipUnknownBinary: true,
@@ -90,6 +92,7 @@ func TestSelectBinaryPoliciesRequireCompleteEvidence(t *testing.T) {
 		matches[1].Raw.Path != "known.bin" {
 		t.Fatalf("unknown-binary matches = %#v", matches)
 	}
+
 	if selection.Statistics().UnknownBinary != 1 {
 		t.Fatalf("UnknownBinary = %d, want 1", selection.Statistics().UnknownBinary)
 	}
@@ -108,6 +111,7 @@ func TestSelectBinaryPoliciesRequireCompleteEvidence(t *testing.T) {
 		matches[1].Raw.Path != "short.bin" {
 		t.Fatalf("disallowed-binary matches = %#v", matches)
 	}
+
 	if selection.Statistics().DisallowedBinary != 1 {
 		t.Fatalf("DisallowedBinary = %d, want 1", selection.Statistics().DisallowedBinary)
 	}
@@ -117,14 +121,18 @@ func TestSelectContentProbeRespectsPerEntryBoundAndReadErrors(t *testing.T) {
 	readerAt, archiveSize := newCountingArchive(t, []archiveEntry{
 		{name: "renamed.bin", data: []byte("ODOL plus trailing bytes")},
 	})
+
 	reader, err := pbo.NewReaderFromReaderAt(readerAt, archiveSize)
 	if err != nil {
 		t.Fatalf("NewReaderFromReaderAt: %v", err)
 	}
 
 	t.Cleanup(func() { _ = reader.Close() })
+
 	entry := reader.EntriesView()[0]
+
 	readerAt.reset()
+
 	selection, err := inspect.Select(context.Background(), reader, inspect.Options{
 		ProbeContentType:     true,
 		MaxContentProbeBytes: 4,
@@ -142,24 +150,29 @@ func TestSelectContentProbeRespectsPerEntryBoundAndReadErrors(t *testing.T) {
 	if got := readerAt.readOffsets; len(got) != 1 || got[0] != int64(entry.Offset) {
 		t.Fatalf("payload read offsets = %v, want only %d", got, entry.Offset)
 	}
+
 	if got := readerAt.readSizes; len(got) != 1 || got[0] != 4 {
 		t.Fatalf("payload read sizes = %v, want exactly 4 bytes", got)
 	}
 
 	readerAt.reset()
+
 	if _, err := inspect.Select(context.Background(), reader, inspect.Options{
 		SkipBlankOnly:    true,
 		ProbeContentType: true,
 	}); err != nil {
 		t.Fatalf("Select combined scans: %v", err)
 	}
+
 	if got := readerAt.readSizes; len(got) != 1 || got[0] != len("ODOL plus trailing bytes") {
 		t.Fatalf("combined scans payload reads = %v, want one blank-scan read", got)
 	}
 
 	readerAt.reset()
+
 	readerAt.failOffset = int64(entry.Offset)
 	readerAt.failAt = true
+
 	if _, err := inspect.Select(
 		context.Background(), reader, inspect.Options{ProbeContentType: true},
 	); !errors.Is(err, errInjectedPayloadRead) {

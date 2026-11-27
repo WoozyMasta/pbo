@@ -145,6 +145,7 @@ func Scan(ctx context.Context, root string, opts Options) (Catalog, error) {
 	if ctx == nil {
 		return Catalog{}, fmt.Errorf("scan PBO inventory: %w: nil context", fs.ErrInvalid)
 	}
+
 	if err := ctx.Err(); err != nil {
 		return Catalog{}, err
 	}
@@ -180,6 +181,7 @@ func Scan(ctx context.Context, root string, opts Options) (Catalog, error) {
 		if err != nil {
 			return Catalog{}, fmt.Errorf("stat PBO inventory root %q: %w", absolute, err)
 		}
+
 		if !info.IsDir() {
 			return Catalog{}, fmt.Errorf(
 				"open PBO inventory root %q: %w: expected a directory",
@@ -191,6 +193,7 @@ func Scan(ctx context.Context, root string, opts Options) (Catalog, error) {
 		if err != nil {
 			return Catalog{}, fmt.Errorf("open PBO inventory root %q: %w", absolute, err)
 		}
+
 		defer func() { _ = directory.Close() }()
 
 		state.open = directory.Open
@@ -229,10 +232,12 @@ func (state *scanner) walk(relative string) error {
 
 		name := filepath.Join(relative, entry.Name())
 		mode := entry.Type()
+
 		if state.opts.FollowLinks && mode&(fs.ModeSymlink|fs.ModeIrregular) != 0 {
 			mode, err = state.linkTargetMode(name, mode)
 			if err != nil {
 				state.report(name, DiagnosticReadLink, err.Error())
+
 				continue
 			}
 		}
@@ -267,6 +272,7 @@ func (state *scanner) readDirectory(relative string) ([]fs.DirEntry, error) {
 	if err != nil {
 		return nil, fmt.Errorf("open directory: %w", err)
 	}
+
 	defer func() { _ = file.Close() }()
 
 	if state.opts.FollowLinks {
@@ -320,18 +326,22 @@ func (state *scanner) readArchive(relative string, kind ArchiveKind) {
 	file, err := state.open(relative)
 	if err != nil {
 		state.report(relative, DiagnosticReadArchive, err.Error())
+
 		return
 	}
+
 	defer func() { _ = file.Close() }()
 
 	info, err := file.Stat()
 	if err != nil {
 		state.report(relative, DiagnosticReadArchive, err.Error())
+
 		return
 	}
 
 	if !info.Mode().IsRegular() {
 		state.report(relative, DiagnosticReadArchive, "archive is not a regular file")
+
 		return
 	}
 
@@ -386,6 +396,7 @@ func (state *scanner) archivePrefix(relative, prefix string) string {
 			DiagnosticMissingPrefix,
 			"archive has no nonempty prefix",
 		)
+
 		return ""
 	}
 
@@ -395,6 +406,7 @@ func (state *scanner) archivePrefix(relative, prefix string) string {
 			DiagnosticInvalidPrefix,
 			"archive prefix must be a nonempty relative virtual path",
 		)
+
 		return ""
 	}
 

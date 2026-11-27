@@ -50,6 +50,7 @@ func checkSHA1TrailerForTest(path string) ([20]byte, error) {
 	if err != nil {
 		return [20]byte{}, fmt.Errorf("open: %w", err)
 	}
+
 	defer func() { _ = f.Close() }()
 
 	size, err := f.Seek(0, io.SeekEnd)
@@ -65,11 +66,13 @@ func checkSHA1TrailerForTest(path string) ([20]byte, error) {
 	if _, err := f.ReadAt(tail, size-21); err != nil {
 		return [20]byte{}, fmt.Errorf("read trailer: %w", err)
 	}
+
 	if tail[0] != 0x00 {
 		return [20]byte{}, ErrInvalidTrailerPrefix
 	}
 
 	var stored [20]byte
+
 	copy(stored[:], tail[1:21])
 
 	if _, err := f.Seek(0, io.SeekStart); err != nil {
@@ -80,10 +83,12 @@ func checkSHA1TrailerForTest(path string) ([20]byte, error) {
 	if _, err := io.Copy(h, io.LimitReader(f, size-21)); err != nil {
 		return [20]byte{}, fmt.Errorf("hash content: %w", err)
 	}
+
 	computed := h.Sum(nil)
 	if len(computed) != 20 {
 		return [20]byte{}, fmt.Errorf("%w: %d", ErrInvalidSHA1DigestLength, len(computed))
 	}
+
 	if !bytes.Equal(stored[:], computed) {
 		return [20]byte{}, ErrTrailerHashMismatch
 	}
@@ -96,6 +101,7 @@ func TestTrailerDetection_ZeroByteInNoTrailerPayload(t *testing.T) {
 
 	path := filepath.Join(t.TempDir(), "no-trailer.pbo")
 	payload := make([]byte, 21)
+
 	if _, err := PackFile(context.Background(), path, []Input{{
 		Path: "zero.bin",
 		Open: func() (io.ReadCloser, error) {
@@ -109,16 +115,21 @@ func TestTrailerDetection_ZeroByteInNoTrailerPayload(t *testing.T) {
 	if err != nil {
 		t.Fatalf("open: %v", err)
 	}
+
 	info, err := file.Stat()
 	if err != nil {
 		_ = file.Close()
+
 		t.Fatalf("stat: %v", err)
 	}
+
 	bodySize := info.Size() - 21
 	if err := file.Truncate(bodySize); err != nil {
 		_ = file.Close()
+
 		t.Fatalf("truncate trailer: %v", err)
 	}
+
 	if err := file.Close(); err != nil {
 		t.Fatalf("close: %v", err)
 	}
@@ -127,6 +138,7 @@ func TestTrailerDetection_ZeroByteInNoTrailerPayload(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ReadFile: %v", err)
 	}
+
 	if body[len(body)-21] != 0 {
 		t.Fatalf("test fixture byte at size-21 = %#x, want 0", body[len(body)-21])
 	}
@@ -135,11 +147,13 @@ func TestTrailerDetection_ZeroByteInNoTrailerPayload(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
+
 	defer func() { _ = r.Close() }()
 
 	if got := r.TrailerStatus(); got != TrailerStatusAbsent {
 		t.Fatalf("TrailerStatus()=%s, want absent", got)
 	}
+
 	if _, ok := r.SHA1Trailer(); ok {
 		t.Fatal("SHA1Trailer() reported a trailer for payload data")
 	}
@@ -155,19 +169,25 @@ func TestTrailerDetection_InvalidDigestRejectsSigning(t *testing.T) {
 	t.Parallel()
 
 	path := createMinimalPBO(t)
+
 	file, err := os.OpenFile(path, os.O_RDWR, 0)
 	if err != nil {
 		t.Fatalf("open: %v", err)
 	}
+
 	info, err := file.Stat()
 	if err != nil {
 		_ = file.Close()
+
 		t.Fatalf("stat: %v", err)
 	}
+
 	if _, err := file.WriteAt([]byte{0x7f}, info.Size()-1); err != nil {
 		_ = file.Close()
+
 		t.Fatalf("corrupt trailer digest: %v", err)
 	}
+
 	if err := file.Close(); err != nil {
 		t.Fatalf("close: %v", err)
 	}
@@ -176,14 +196,17 @@ func TestTrailerDetection_InvalidDigestRejectsSigning(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
+
 	defer func() { _ = r.Close() }()
 
 	if got := r.TrailerStatus(); got != TrailerStatusCandidate {
 		t.Fatalf("TrailerStatus()=%s, want candidate", got)
 	}
+
 	if _, ok := r.SHA1Trailer(); ok {
 		t.Fatal("SHA1Trailer() accepted an invalid digest")
 	}
+
 	if got := r.TrailerStatus(); got != TrailerStatusInvalid {
 		t.Fatalf("TrailerStatus()=%s, want invalid", got)
 	}
@@ -205,6 +228,7 @@ func TestComputeSignHash1ForSigningValidatesTrailerBoundary(t *testing.T) {
 	emptyTrailer := append([]byte{0}, emptyDigest[:]...)
 	wrongMarker := append([]byte(nil), valid...)
 	wrongMarker[len(body)] = 1
+
 	wrongDigest := append([]byte(nil), valid...)
 	wrongDigest[len(wrongDigest)-1] ^= 0xff
 
@@ -269,8 +293,10 @@ func TestComputeSignHash1ForSigningValidatesTrailerBoundary(t *testing.T) {
 				if !errors.Is(err, test.wantErr) {
 					t.Fatalf("error=%v, want %v", err, test.wantErr)
 				}
+
 				return
 			}
+
 			if err != nil {
 				t.Fatalf("computeSignHash1ForSigning: %v", err)
 			}
@@ -279,6 +305,7 @@ func TestComputeSignHash1ForSigningValidatesTrailerBoundary(t *testing.T) {
 			if test.name == "empty payload" {
 				want = emptyDigest[:]
 			}
+
 			if !bytes.Equal(got, want) {
 				t.Fatalf("hash1=%x, want %x", got, want)
 			}
@@ -290,27 +317,35 @@ func TestTrailerStatus_IsPollableDuringVerification(t *testing.T) {
 	t.Parallel()
 
 	path := createMinimalPBO(t)
+
 	data, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatalf("ReadFile: %v", err)
 	}
+
 	blocking := &blockingTrailerReaderAt{
 		reader:  bytes.NewReader(data),
 		started: make(chan struct{}),
 		release: make(chan struct{}),
 	}
+
 	r, err := NewReaderFromReaderAt(blocking, int64(len(data)))
 	if err != nil {
 		t.Fatalf("NewReaderFromReaderAt: %v", err)
 	}
+
 	defer func() { _ = r.Close() }()
 
 	blocking.block.Store(true)
+
 	verifyDone := make(chan struct{})
+
 	go func() {
 		_, _ = r.SHA1Trailer()
+
 		close(verifyDone)
 	}()
+
 	defer func() {
 		select {
 		case <-blocking.release:
@@ -327,21 +362,25 @@ func TestTrailerStatus_IsPollableDuringVerification(t *testing.T) {
 
 	statusResult := make(chan TrailerStatus, 1)
 	go func() { statusResult <- r.TrailerStatus() }()
+
 	select {
 	case status := <-statusResult:
 		if status != TrailerStatusVerifying {
 			t.Fatalf("TrailerStatus()=%s, want verifying", status)
 		}
+
 	case <-time.After(time.Second):
 		t.Fatal("TrailerStatus() blocked during verification")
 	}
 
 	close(blocking.release)
+
 	select {
 	case <-verifyDone:
 	case <-time.After(time.Second):
 		t.Fatal("trailer verification did not finish")
 	}
+
 	if got := r.TrailerStatus(); got != TrailerStatusVerified {
 		t.Fatalf("TrailerStatus()=%s, want verified", got)
 	}
@@ -354,15 +393,19 @@ func TestTrailerStatus_ClosedReaderVerificationFails(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
+
 	if got := r.TrailerStatus(); got != TrailerStatusCandidate {
 		t.Fatalf("TrailerStatus()=%s, want candidate", got)
 	}
+
 	if err := r.Close(); err != nil {
 		t.Fatalf("Close: %v", err)
 	}
+
 	if _, ok := r.SHA1Trailer(); ok {
 		t.Fatal("SHA1Trailer() verified a closed reader")
 	}
+
 	if got := r.TrailerStatus(); got != TrailerStatusFailed {
 		t.Fatalf("TrailerStatus()=%s, want failed", got)
 	}
@@ -373,6 +416,7 @@ func TestOpen_TrailerDetectionDoesNotHashPayload(t *testing.T) {
 
 	path := filepath.Join(t.TempDir(), "large-payload.pbo")
 	payload := make([]byte, 4<<20)
+
 	if _, err := PackFile(context.Background(), path, []Input{{
 		Path: "payload.bin",
 		Open: func() (io.ReadCloser, error) {
@@ -388,21 +432,26 @@ func TestOpen_TrailerDetectionDoesNotHashPayload(t *testing.T) {
 	}
 
 	counted := &byteCountingReaderAt{reader: bytes.NewReader(data)}
+
 	r, err := NewReaderFromReaderAt(counted, int64(len(data)))
 	if err != nil {
 		t.Fatalf("NewReaderFromReaderAt: %v", err)
 	}
 
 	bytesReadAfterOpen := counted.bytesRead
+
 	if got := r.TrailerStatus(); got != TrailerStatusCandidate {
 		t.Fatalf("TrailerStatus()=%s, want candidate", got)
 	}
+
 	if counted.bytesRead != bytesReadAfterOpen {
 		t.Fatal("TrailerStatus() read archive data")
 	}
 
 	_ = r.Close()
+
 	t.Logf("reader consumed %d of %d archive bytes during Open", counted.bytesRead, len(data))
+
 	if counted.bytesRead >= int64(len(data))/2 {
 		t.Fatalf(
 			"Open read %d bytes from a %d-byte PBO; trailer detection must not hash payload",
@@ -415,6 +464,7 @@ func TestReadHeaders_SealedDoesNotReadPayload(t *testing.T) {
 	t.Parallel()
 
 	const payloadSize = 4 << 20
+
 	payload := bytes.Repeat([]byte{0x5a}, payloadSize)
 	input := []Input{{
 		Path: "payload.bin",
@@ -424,6 +474,7 @@ func TestReadHeaders_SealedDoesNotReadPayload(t *testing.T) {
 	}}
 	packOpts := PackOptions{Headers: []HeaderPair{{Key: PropertyPrefix, Value: "test\\mod"}}}
 	plainPath := filepath.Join(t.TempDir(), "plain-headers.pbo")
+
 	if _, err := PackFile(context.Background(), plainPath, input, packOpts); err != nil {
 		t.Fatalf("PackFile plain: %v", err)
 	}
@@ -432,6 +483,7 @@ func TestReadHeaders_SealedDoesNotReadPayload(t *testing.T) {
 	sealedOpts := packOpts
 	sealedOpts.SealedKey = &key
 	sealedPath := filepath.Join(t.TempDir(), "sealed-headers.pbo")
+
 	if _, err := PackFile(context.Background(), sealedPath, input, sealedOpts); err != nil {
 		t.Fatalf("PackFile sealed: %v", err)
 	}
@@ -440,26 +492,32 @@ func TestReadHeaders_SealedDoesNotReadPayload(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ReadFile plain: %v", err)
 	}
+
 	sealedData, err := os.ReadFile(sealedPath)
 	if err != nil {
 		t.Fatalf("ReadFile sealed: %v", err)
 	}
+
 	plainHeaders, err := ReadHeadersFromReaderAt(bytes.NewReader(plainData), int64(len(plainData)))
 	if err != nil {
 		t.Fatalf("ReadHeaders plain: %v", err)
 	}
 
 	counted := &byteCountingReaderAt{reader: bytes.NewReader(sealedData)}
+
 	sealedHeaders, err := ReadHeadersFromReaderAtWithOptions(
 		counted, int64(len(sealedData)), ReaderOptions{SealedKey: &key},
 	)
 	if err != nil {
 		t.Fatalf("ReadHeaders sealed: %v", err)
 	}
+
 	if !equalHeaderPairs(plainHeaders, sealedHeaders) {
 		t.Fatalf("sealed headers = %#v, want plain headers %#v", sealedHeaders, plainHeaders)
 	}
+
 	t.Logf("sealed header read consumed %d of %d archive bytes", counted.bytesRead, len(sealedData))
+
 	if counted.bytesRead >= int64(payloadSize)/2 {
 		t.Fatalf("sealed header read consumed %d bytes for a %d-byte payload", counted.bytesRead, payloadSize)
 	}
@@ -477,5 +535,6 @@ type byteCountingReaderAt struct {
 func (r *byteCountingReaderAt) ReadAt(p []byte, off int64) (int, error) {
 	n, err := r.reader.ReadAt(p, off)
 	r.bytesRead += int64(n)
+
 	return n, err
 }

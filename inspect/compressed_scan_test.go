@@ -35,6 +35,7 @@ func TestSelectScanCompressedSmallUsesDecodedBytesForBothScans(t *testing.T) {
 			data:         codePacked,
 		},
 	})
+
 	selection, err := inspect.Select(context.Background(), reader, inspect.Options{
 		SkipBlankOnly:       true,
 		ProbeContentType:    true,
@@ -86,6 +87,7 @@ func TestSelectScanCompressedSmallAllowsRaisedPerEntryLimits(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Select with defaults: %v", err)
 	}
+
 	if stats := defaults.Statistics(); stats.SkippedSizeBudget != 2 || len(defaults.Matches()) != 2 {
 		t.Fatalf(
 			"default compressed limits = %+v; matches=%d, want both entries retained as unknown",
@@ -103,6 +105,7 @@ func TestSelectScanCompressedSmallAllowsRaisedPerEntryLimits(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Select with raised limits: %v", err)
 	}
+
 	if stats := raised.Statistics(); stats.SkippedSizeBudget != 0 ||
 		stats.BlankOnly != 1 ||
 		len(raised.Matches()) != 1 {
@@ -134,6 +137,7 @@ func TestSelectScanCompressedSmallHandlesZeroOutputAndDecodeFailure(t *testing.T
 			data:         falseCprs,
 		},
 	})
+
 	selection, err := inspect.Select(context.Background(), reader, inspect.Options{
 		SkipBlankOnly:       true,
 		ProbeContentType:    true,
@@ -149,6 +153,7 @@ func TestSelectScanCompressedSmallHandlesZeroOutputAndDecodeFailure(t *testing.T
 		matches[1].Raw.Path != "false-cprs.paa" {
 		t.Fatalf("decode-fallback matches = %#v", matches)
 	}
+
 	for _, match := range matches {
 		if !match.RawFallback ||
 			match.DecodeError == "" ||
@@ -156,6 +161,7 @@ func TestSelectScanCompressedSmallHandlesZeroOutputAndDecodeFailure(t *testing.T
 			t.Errorf("fallback diagnostic = %+v", match)
 		}
 	}
+
 	if !matches[1].TextLike {
 		t.Fatalf("false-Cprs source code was not recognized as text-like: %+v", matches[1])
 	}
@@ -193,6 +199,7 @@ func TestSelectScanCompressedSmallHonorsBothBudgets(t *testing.T) {
 			data:         packed,
 		},
 	})
+
 	selection, err := inspect.Select(context.Background(), reader, inspect.Options{
 		ScanCompressedSmall:    true,
 		MaxCompressedScanBytes: fixtureUint32(t, len(packed)),
@@ -216,6 +223,7 @@ func TestSelectScanCompressedSmallHonorsBothBudgets(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Select below packed limit: %v", err)
 	}
+
 	if stats := selection.Statistics(); stats.DecodedSmall != 0 || stats.SkippedSizeBudget != 2 {
 		t.Fatalf("strictly smaller packed budget stats = %+v", stats)
 	}
@@ -239,6 +247,7 @@ func TestSelectScanCompressedSmallReportsTrailingDataAndHeuristicCompression(t *
 			data:         heuristic,
 		},
 	})
+
 	selection, err := inspect.Select(context.Background(), reader, inspect.Options{
 		ProbeContentType:    true,
 		ScanCompressedSmall: true,
@@ -254,11 +263,13 @@ func TestSelectScanCompressedSmallReportsTrailingDataAndHeuristicCompression(t *
 		matches[0].ConsumedBytes >= matches[0].Raw.DataSize {
 		t.Fatalf("trailing-data result = %#v", matches)
 	}
+
 	if !matches[1].RawFallback ||
 		!matches[1].TextLike ||
 		matches[1].Raw.MimeType == pbo.MimeCompress {
 		t.Fatalf("heuristic compressed fallback = %#v", matches[1])
 	}
+
 	if stats := selection.Statistics(); stats.CompressedCandidates != 2 ||
 		stats.ConsumedLessStored != 1 ||
 		stats.RawFallback != 1 {
@@ -274,6 +285,7 @@ func TestSelectScanCompressedSmallAppliesContentTypeFiltersToDecodedBytes(t *tes
 		originalSize: fixtureUint32(t, len(image)),
 		data:         compressFixture(t, image),
 	}})
+
 	selection, err := inspect.Select(context.Background(), reader, inspect.Options{
 		ProbeContentType:     true,
 		ScanCompressedSmall:  true,
@@ -300,14 +312,18 @@ func TestSelectScanCompressedSmallSkipsByDefaultAndAbortsReadErrors(t *testing.T
 		originalSize: 13,
 		data:         packed,
 	}})
+
 	reader, err := pbo.NewReaderFromReaderAt(readerAt, archiveSize)
 	if err != nil {
 		t.Fatalf("NewReaderFromReaderAt: %v", err)
 	}
 
 	t.Cleanup(func() { _ = reader.Close() })
+
 	entry := reader.EntriesView()[0]
+
 	readerAt.reset()
+
 	selection, err := inspect.Select(
 		context.Background(), reader, inspect.Options{ProbeContentType: true},
 	)
@@ -325,18 +341,22 @@ func TestSelectScanCompressedSmallSkipsByDefaultAndAbortsReadErrors(t *testing.T
 	}
 
 	readerAt.reset()
+
 	if _, err := inspect.Select(
 		context.Background(), reader, inspect.Options{ScanCompressedSmall: true},
 	); err != nil {
 		t.Fatalf("Select bounded compressed scan: %v", err)
 	}
+
 	if got := readerAt.readSizes; len(got) != 1 || got[0] != len(packed) {
 		t.Fatalf("compressed payload reads = %v, want exactly %d bytes", got, len(packed))
 	}
 
 	readerAt.reset()
+
 	readerAt.failOffset = int64(entry.Offset)
 	readerAt.failAt = true
+
 	if _, err := inspect.Select(
 		context.Background(), reader, inspect.Options{ScanCompressedSmall: true},
 	); !errors.Is(err, errInjectedPayloadRead) {
@@ -346,6 +366,7 @@ func TestSelectScanCompressedSmallSkipsByDefaultAndAbortsReadErrors(t *testing.T
 
 func compressFixture(t *testing.T, input []byte) []byte {
 	t.Helper()
+
 	packed, err := lzss.Compress(input, nil)
 	if err != nil {
 		t.Fatalf("lzss.Compress: %v", err)
@@ -357,6 +378,7 @@ func compressFixture(t *testing.T, input []byte) []byte {
 // fixtureUint32 converts small synthetic fixture lengths to the PBO index type.
 func fixtureUint32(t *testing.T, value int) uint32 {
 	t.Helper()
+
 	if value < 0 || uint64(value) > uint64(^uint32(0)) {
 		t.Fatalf("fixture size %d does not fit uint32", value)
 	}

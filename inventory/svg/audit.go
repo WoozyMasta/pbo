@@ -20,10 +20,12 @@ func (document *svgDocument) addAudit(archives []inventory.Archive) {
 	document.OverrideArchives = make(map[string]bool)
 
 	prefixes := make(map[string][]inventory.Archive)
+
 	for _, archive := range archives {
 		if archive.Kind == inventory.KindEBO || archive.Prefix == "" {
 			continue
 		}
+
 		key := strings.ToLower(pbo.NormalizePath(archive.Prefix))
 		prefixes[key] = append(prefixes[key], archive)
 	}
@@ -41,7 +43,9 @@ func (document *svgDocument) appendPrefixAudit(prefixes map[string][]inventory.A
 			keys = append(keys, key)
 		}
 	}
+
 	slices.Sort(keys)
+
 	if len(keys) == 0 {
 		return
 	}
@@ -50,6 +54,7 @@ func (document *svgDocument) appendPrefixAudit(prefixes map[string][]inventory.A
 		archives := prefixes[key]
 		displayPrefix := archives[0].Prefix
 		slices.SortFunc(archives, compareArchives)
+
 		rows := make([]svgAuditRow, 0, len(archives))
 		for _, archive := range archives {
 			source, id, link, _ := parseSVGSource(archive.Source)
@@ -63,6 +68,7 @@ func (document *svgDocument) appendPrefixAudit(prefixes map[string][]inventory.A
 				},
 			})
 		}
+
 		document.DuplicatePrefixes[key] = true
 		document.appendAuditTable(
 			"Duplicate prefix: "+displayPrefix,
@@ -76,6 +82,7 @@ func (document *svgDocument) appendPrefixAudit(prefixes map[string][]inventory.A
 func (document *svgDocument) appendOverrideAudit(archives []inventory.Archive) {
 	ordered := slices.Clone(archives)
 	slices.SortFunc(ordered, compareArchives)
+
 	groups := make(map[string]map[string]inventory.Archive)
 	displayPrefixes := make(map[string]string)
 
@@ -101,6 +108,7 @@ func (document *svgDocument) appendOverrideAudit(archives []inventory.Archive) {
 				groups[key] = make(map[string]inventory.Archive)
 				displayPrefixes[key] = target
 			}
+
 			groups[key][archiveIdentity(left)] = left
 			groups[key][archiveIdentity(right)] = right
 
@@ -119,12 +127,15 @@ func (document *svgDocument) appendOverrideAudit(archives []inventory.Archive) {
 	}
 
 	slices.Sort(keys)
+
 	for _, key := range keys {
 		group := groups[key]
 		ordered := make([]inventory.Archive, 0, len(group))
+
 		for _, archive := range group {
 			ordered = append(ordered, archive)
 		}
+
 		slices.SortFunc(ordered, compareArchives)
 
 		rows := make([]svgAuditRow, 0, len(ordered))
@@ -159,6 +170,7 @@ func prefixOverride(left, right string) (string, bool) {
 	right = pbo.NormalizePath(right)
 	leftKey := strings.ToLower(left)
 	rightKey := strings.ToLower(right)
+
 	if leftKey == rightKey || leftKey == "" || rightKey == "" {
 		return "", false
 	}
@@ -166,6 +178,7 @@ func prefixOverride(left, right string) (string, bool) {
 	if strings.HasPrefix(rightKey, leftKey+"/") {
 		return right, true
 	}
+
 	if strings.HasPrefix(leftKey, rightKey+"/") {
 		return left, true
 	}
@@ -184,16 +197,19 @@ func compareArchives(left, right inventory.Archive) int {
 // appendShadowingAudit lists archives that declare filesystem shadowing.
 func (document *svgDocument) appendShadowingAudit(archives []inventory.Archive) {
 	shadowing := make([]inventory.Archive, 0)
+
 	for _, archive := range archives {
 		if archive.FSShadowing {
 			shadowing = append(shadowing, archive)
 		}
 	}
+
 	if len(shadowing) == 0 {
 		return
 	}
 
 	slices.SortFunc(shadowing, compareArchives)
+
 	rows := make([]svgAuditRow, 0, len(shadowing))
 
 	for _, archive := range shadowing {
@@ -223,6 +239,7 @@ func (document *svgDocument) appendAuditTable(title string, headers []string, ro
 	for index, header := range headers {
 		widths[index] = utf8.RuneCountInString(header)
 	}
+
 	for _, row := range rows {
 		for index, cell := range row.Cells {
 			widths[index] = max(widths[index], utf8.RuneCountInString(cell.Text))
@@ -246,18 +263,22 @@ func (document *svgDocument) appendAuditTable(title string, headers []string, ro
 		if header == "ID" || header == "Size" {
 			column.End = true
 		}
+
 		if column.End {
 			column.X += 8 * widths[index]
 		}
+
 		table.Columns = append(table.Columns, column)
 		columnX += 8*widths[index] + columnGap
 	}
 
 	rowY := table.HeaderY + rowGap
+
 	for _, row := range rows {
 		for index := range row.Cells {
 			row.Cells[index].Text = escapeSVGText(row.Cells[index].Text)
 		}
+
 		row.Y = rowY
 		table.Rows = append(table.Rows, row)
 		rowY += rowGap

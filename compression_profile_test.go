@@ -60,6 +60,7 @@ func TestSelectCompressionInputReplaysSniffedPrefix(t *testing.T) {
 	if err != nil {
 		t.Fatalf("selectCompressionInput: %v", err)
 	}
+
 	if !selection.candidate {
 		t.Fatal("useCompression=false, want true")
 	}
@@ -68,6 +69,7 @@ func TestSelectCompressionInputReplaysSniffedPrefix(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read replayed source: %v", err)
 	}
+
 	if string(replayed) != content {
 		t.Fatalf("replayed=%q, want %q", replayed, content)
 	}
@@ -80,6 +82,7 @@ func TestSelectCompressionInputExplicitRulesSkipSniffing(t *testing.T) {
 	input := Input{Path: "model.p3d"}
 	opts := PackOptions{Compress: true, CompressRules: includeRules("*.p3d")}
 	opts.applyDefaults()
+
 	matcher, err := newCompressMatcher(opts.CompressRules, opts.CompressMatcherOptions)
 	if err != nil {
 		t.Fatalf("newCompressMatcher: %v", err)
@@ -89,6 +92,7 @@ func TestSelectCompressionInputExplicitRulesSkipSniffing(t *testing.T) {
 	if err != nil {
 		t.Fatalf("selectCompressionInput: %v", err)
 	}
+
 	if !selection.candidate {
 		t.Fatal("useCompression=false, want explicit rule to override profile")
 	}
@@ -97,6 +101,7 @@ func TestSelectCompressionInputExplicitRulesSkipSniffing(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read source: %v", err)
 	}
+
 	if string(replayed) != content {
 		t.Fatalf("source=%q, want %q", replayed, content)
 	}
@@ -112,6 +117,7 @@ func TestSelectCompressionInputExplicitRulesAllowTextureFormats(t *testing.T) {
 			path := "texture." + ext
 			opts := PackOptions{Compress: true, CompressRules: includeRules("*." + ext)}
 			opts.applyDefaults()
+
 			matcher, err := newCompressMatcher(opts.CompressRules, opts.CompressMatcherOptions)
 			if err != nil {
 				t.Fatalf("newCompressMatcher: %v", err)
@@ -126,6 +132,7 @@ func TestSelectCompressionInputExplicitRulesAllowTextureFormats(t *testing.T) {
 			if err != nil {
 				t.Fatalf("selectCompressionInput: %v", err)
 			}
+
 			if !selection.candidate {
 				t.Fatal("explicit rule did not select texture format")
 			}
@@ -145,6 +152,7 @@ func TestSelectCompressionInputReplaysNonCandidate(t *testing.T) {
 	if err != nil {
 		t.Fatalf("selectCompressionInput: %v", err)
 	}
+
 	if selection.candidate {
 		t.Fatal("useCompression=true, want unknown format skipped")
 	}
@@ -153,6 +161,7 @@ func TestSelectCompressionInputReplaysNonCandidate(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read source: %v", err)
 	}
+
 	if !bytes.Equal(replayed, content) {
 		t.Fatalf("source=%q, want %q", replayed, content)
 	}
@@ -185,12 +194,14 @@ func TestAutomaticCompressionSizeBounds(t *testing.T) {
 
 			opts := PackOptions{Compress: true, MinCompressSize: tt.min, MaxCompressSize: tt.max}
 			opts.applyDefaults()
+
 			selection, err := selectCompressionInput(
 				opts, nil, Input{Path: tt.path, SizeHint: tt.size}, bytes.NewReader(tt.data),
 			)
 			if err != nil {
 				t.Fatalf("selectCompressionInput: %v", err)
 			}
+
 			if selection.candidate != tt.want {
 				t.Fatalf("candidate=%v, want %v", selection.candidate, tt.want)
 			}
@@ -209,6 +220,7 @@ func TestPackAutomaticCompressionProfile(t *testing.T) {
 		},
 	}
 	out := &memWriteSeeker{}
+
 	if _, err := Pack(t.Context(), out, []Input{input}, PackOptions{Compress: true}); err != nil {
 		t.Fatalf("Pack: %v", err)
 	}
@@ -217,19 +229,23 @@ func TestPackAutomaticCompressionProfile(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewReaderFromReaderAt: %v", err)
 	}
+
 	defer func() { _ = r.Close() }()
 
 	entries := r.Entries()
 	if len(entries) != 1 {
 		t.Fatalf("entries=%d, want 1", len(entries))
 	}
+
 	if !entries[0].IsCompressed() {
 		t.Fatal("entry is not compressed by automatic profile")
 	}
+
 	got, err := r.ReadEntry("config.cpp")
 	if err != nil {
 		t.Fatalf("ReadEntry: %v", err)
 	}
+
 	if !bytes.Equal(got, payload) {
 		t.Fatal("round-trip payload differs")
 	}
@@ -244,6 +260,7 @@ func TestPackAutomaticCompressionProfileBoundsUnknownSizeODOL(t *testing.T) {
 		"large.p3d": false,
 	}
 	wantPayloads := make(map[string][]byte, 2)
+
 	for path, size := range map[string]int{"small.p3d": 64 << 10, "large.p3d": 256 << 10} {
 		payload := append([]byte("ODOL"), bytes.Repeat([]byte("repetitive model payload\n"), size/25)...)
 		sourcePayload := payload
@@ -258,6 +275,7 @@ func TestPackAutomaticCompressionProfileBoundsUnknownSizeODOL(t *testing.T) {
 
 	completed := make(map[string]PackEntryProgress, len(inputs))
 	out := &memWriteSeeker{}
+
 	_, err := Pack(t.Context(), out, inputs, PackOptions{
 		Compress: true,
 		OnEntryDone: func(entry PackEntryProgress) {
@@ -272,24 +290,30 @@ func TestPackAutomaticCompressionProfileBoundsUnknownSizeODOL(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewReaderFromReaderAt: %v", err)
 	}
+
 	defer func() { _ = reader.Close() }()
 
 	entries := reader.Entries()
 	if len(entries) != len(wantCompressed) {
 		t.Fatalf("entries=%d, want %d", len(entries), len(wantCompressed))
 	}
+
 	for _, entry := range entries {
 		if got := entry.IsCompressed(); got != wantCompressed[entry.Path] {
 			t.Errorf("%s compressed=%v, want %v", entry.Path, got, wantCompressed[entry.Path])
 		}
+
 		if !completed[entry.Path].CompressionCandidate {
 			t.Errorf("%s was not classified as a compression candidate", entry.Path)
 		}
+
 		got, err := reader.ReadEntry(entry.Path)
 		if err != nil {
 			t.Errorf("ReadEntry(%s): %v", entry.Path, err)
+
 			continue
 		}
+
 		if !bytes.Equal(got, wantPayloads[entry.Path]) {
 			t.Errorf("%s decoded payload differs from source", entry.Path)
 		}

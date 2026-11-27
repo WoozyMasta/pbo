@@ -57,6 +57,7 @@ func TestScan(t *testing.T) {
 	}
 
 	opts := inventory.Options{SkipDirPatterns: []string{"mods", "@*"}}
+
 	catalog, err := inventory.Scan(t.Context(), root, opts)
 	if err != nil {
 		t.Fatal(err)
@@ -73,6 +74,7 @@ func TestScan(t *testing.T) {
 	if got := relativePaths(catalog); !slices.Equal(got, wantPaths) {
 		t.Fatalf("archive paths = %v, want %v", got, wantPaths)
 	}
+
 	if catalog.Root != root {
 		t.Fatalf("root = %q, want %q", catalog.Root, root)
 	}
@@ -102,9 +104,11 @@ func TestScan(t *testing.T) {
 		inventory.DiagnosticMissingPrefix,
 	}
 	gotCodes := make([]string, 0, len(catalog.Diagnostics))
+
 	for _, diagnostic := range catalog.Diagnostics {
 		gotCodes = append(gotCodes, diagnostic.Code)
 	}
+
 	if !slices.Equal(gotCodes, wantCodes) {
 		t.Fatalf("diagnostics = %+v, want codes %v", catalog.Diagnostics, wantCodes)
 	}
@@ -158,9 +162,12 @@ func TestTreeAdd(t *testing.T) {
 	}}
 
 	var tree inventory.Tree
+
 	tree.Add("DayZ", stock)
+
 	root := tree.Root()
 	tree.Add("Workshop", patch)
+
 	if len(root.Children) != 2 ||
 		root.Children[0].Name != "Core" ||
 		root.Children[1].Name != "DZ" {
@@ -198,6 +205,7 @@ func TestScanIncludeEBO(t *testing.T) {
 		filepath.Join(root, "world.EBO"),
 		pbo.HeaderPair{Key: pbo.PropertyPrefix, Value: "DZ\\world"},
 	)
+
 	invalid := []byte("bad header")
 
 	if err := os.WriteFile(
@@ -212,6 +220,7 @@ func TestScanIncludeEBO(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if len(catalog.Archives) != 2 || len(catalog.Diagnostics) != 1 {
 		t.Fatalf("want two EBOs and one diagnostic, got %+v", catalog)
 	}
@@ -236,6 +245,7 @@ func TestScanIncludeEBO(t *testing.T) {
 
 	tree := catalog.PrefixTree()
 	wantSize := uint64(max(bad.SizeBytes, 0)) + uint64(max(good.SizeBytes, 0))
+
 	if tree.PBOCount != 0 ||
 		tree.EBOCount != 2 ||
 		len(tree.Archives) != 1 ||
@@ -258,6 +268,7 @@ func TestScanLinks(t *testing.T) {
 		t, filepath.Join(outside, "extra.pbo"),
 		pbo.HeaderPair{Key: pbo.PropertyPrefix, Value: "extra"},
 	)
+
 	for _, link := range []struct {
 		target string // existing directory or file to open through the link
 		name   string // host path of the link
@@ -298,6 +309,7 @@ func TestScanLinks(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+
 			if got := relativePaths(catalog); !slices.Equal(got, test.want) ||
 				len(catalog.Diagnostics) != 0 {
 				t.Fatalf(
@@ -327,6 +339,7 @@ func TestScanInvalidInputs(t *testing.T) {
 	if _, err := inventory.Scan(t.Context(), root, opts); err == nil {
 		t.Fatal("invalid skip pattern was accepted")
 	}
+
 	if _, err := inventory.Scan(
 		t.Context(), filepath.Join(root, "missing"), inventory.Options{},
 	); !errors.Is(err, fs.ErrNotExist) {

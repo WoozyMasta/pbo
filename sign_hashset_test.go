@@ -29,12 +29,14 @@ func TestComputeHashSet_FileHashUsesPackedBytes(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Open(%s): %v", pboPath, err)
 	}
+
 	defer func() { _ = r.Close() }()
 
 	entries := r.Entries()
 	if len(entries) != 1 {
 		t.Fatalf("len(entries)=%d, want 1", len(entries))
 	}
+
 	if !entries[0].IsCompressed() {
 		t.Fatalf("entry %q must be compressed for this regression", entries[0].Path)
 	}
@@ -46,6 +48,7 @@ func TestComputeHashSet_FileHashUsesPackedBytes(t *testing.T) {
 
 	nameHash := computeSignNameHash(entries)
 	prefix := pboPrefixFromHeaders(r.Headers())
+
 	fileHashPacked, err := computePackedFileHashForTest(r, entries, SignVersionV3, GameTypeDayZ)
 	if err != nil {
 		t.Fatalf("computePackedFileHashForTest(): %v", err)
@@ -106,12 +109,14 @@ func TestComputeHashSet_FileHashUsesStoredEntryOrder(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Open(%s): %v", outPath, err)
 	}
+
 	defer func() { _ = r.Close() }()
 
 	f, err := os.Open(outPath)
 	if err != nil {
 		t.Fatalf("open %s: %v", outPath, err)
 	}
+
 	defer func() { _ = f.Close() }()
 
 	entries := r.Entries()
@@ -163,6 +168,7 @@ func TestComputeSignNameHash_DeduplicatesNormalizedNames(t *testing.T) {
 	for _, n := range wantNames {
 		_, _ = h.Write([]byte(n))
 	}
+
 	want := h.Sum(nil)
 
 	if !bytes.Equal(got, want) {
@@ -190,6 +196,7 @@ func TestComputeSignNameHash_UsesASCIILowercase(t *testing.T) {
 	for _, n := range wantNames {
 		_, _ = h.Write([]byte(n))
 	}
+
 	want := h.Sum(nil)
 
 	if !bytes.Equal(got, want) {
@@ -220,11 +227,13 @@ func TestComputeSignHashMatchesOriginalPrefixVectors(t *testing.T) {
 	); got != "4169b4f387a5c05620aca336c921460ee8759be7" {
 		t.Fatalf("hash2=%s, want original signer hash2", got)
 	}
+
 	if got := hex.EncodeToString(
 		computeSignHash3(fileHashV2[:], nameHash, prefix),
 	); got != "3e4611b08121364ece2895eec3c13aae1d3b3a7a" {
 		t.Fatalf("V2 hash3=%s, want original signer hash3", got)
 	}
+
 	if got := hex.EncodeToString(
 		computeSignHash3(fileHashArmaV3[:], nameHash, prefix),
 	); got != "f547a2079f8f9d5a4b4741499a24b1869fbbc967" {
@@ -257,17 +266,21 @@ func TestPboPrefixFromHeadersNormalizesSigningPrefix(t *testing.T) {
 			if test.present {
 				headers = []HeaderPair{{Key: PropertyPrefix, Value: test.prefix}}
 			}
+
 			gotPrefix := pboPrefixFromHeaders(headers)
 			if gotPrefix != test.want {
 				t.Fatalf("pboPrefixFromHeaders(%q)=%q, want %q", test.prefix, gotPrefix, test.want)
 			}
 
 			var gotFragment bytes.Buffer
+
 			writeSignPrefix(&gotFragment, gotPrefix)
+
 			wantFragment := test.want
 			if wantFragment != "" {
 				wantFragment += `\`
 			}
+
 			if gotFragment.String() != wantFragment {
 				t.Fatalf("signing prefix=%q, want %q", gotFragment.String(), wantFragment)
 			}
@@ -287,6 +300,7 @@ func TestComputeHashSetNormalizesPrefixSeparators(t *testing.T) {
 		},
 		SizeHint: int64(len("alpha")),
 	}}
+
 	if _, err := PackFile(context.Background(), path, inputs, PackOptions{
 		Headers: []HeaderPair{{Key: PropertyPrefix, Value: `some\folder`}},
 	}); err != nil {
@@ -300,9 +314,11 @@ func TestComputeHashSetNormalizesPrefixSeparators(t *testing.T) {
 
 	value := []byte(`some\folder`)
 	valueOffset := bytes.Index(data, value)
+
 	if valueOffset < 0 {
 		t.Fatal("packed prefix not found")
 	}
+
 	for i := range value {
 		if value[i] == '\\' {
 			data[valueOffset+i] = '/'
@@ -313,10 +329,12 @@ func TestComputeHashSetNormalizesPrefixSeparators(t *testing.T) {
 	digest := sha1.Sum(data[:bodyEnd]) //nolint:gosec // Test mirrors PBO trailer hashing.
 	data[bodyEnd] = 0
 	copy(data[bodyEnd+1:], digest[:])
+
 	root, err := os.OpenRoot(filepath.Dir(path))
 	if err != nil {
 		t.Fatalf("OpenRoot: %v", err)
 	}
+
 	defer func() { _ = root.Close() }()
 
 	if err := root.WriteFile(filepath.Base(path), data, 0o600); err != nil {
@@ -327,12 +345,14 @@ func TestComputeHashSetNormalizesPrefixSeparators(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
+
 	defer func() { _ = r.Close() }()
 
 	storedPrefix, _ := propertyValue(r.Headers(), PropertyPrefix)
 	if storedPrefix != "some/folder" {
 		t.Fatalf("stored prefix=%q, want raw forward-slash value", storedPrefix)
 	}
+
 	if got := pboPrefixFromHeaders(r.Headers()); got != `some\folder` {
 		t.Fatalf("signing prefix=%q, want canonical backslashes", got)
 	}
@@ -345,6 +365,7 @@ func TestComputeHashSetNormalizesPrefixSeparators(t *testing.T) {
 	entries := r.Entries()
 	nameHash := computeSignNameHash(entries)
 	wantHash2 := computeSignHash2(hashSet.Hash1[:], nameHash, `some\folder`)
+
 	if !bytes.Equal(hashSet.Hash2[:], wantHash2) {
 		t.Fatalf("hash2=%x, want canonical-prefix hash %x", hashSet.Hash2, wantHash2)
 	}
@@ -413,10 +434,12 @@ func TestShouldHashFileForSign_Policies(t *testing.T) {
 
 			for _, ext := range policy.included {
 				filename := "scripts/asset." + ext
+
 				got, err := shouldHashFileForSign(policy.version, policy.gameType, filename)
 				if err != nil {
 					t.Fatalf("shouldHashFileForSign(%s, %q): %v", policy.name, filename, err)
 				}
+
 				if !got {
 					t.Errorf("shouldHashFileForSign(%s, %q)=false, want true", policy.name, filename)
 				}
@@ -424,10 +447,12 @@ func TestShouldHashFileForSign_Policies(t *testing.T) {
 
 			for _, ext := range policy.excluded {
 				filename := "scripts/asset." + ext
+
 				got, err := shouldHashFileForSign(policy.version, policy.gameType, filename)
 				if err != nil {
 					t.Fatalf("shouldHashFileForSign(%s, %q): %v", policy.name, filename, err)
 				}
+
 				if got {
 					t.Errorf("shouldHashFileForSign(%s, %q)=true, want false", policy.name, filename)
 				}
@@ -438,10 +463,12 @@ func TestShouldHashFileForSign_Policies(t *testing.T) {
 				if filename == "scripts\\asset.C" && policy.version == SignVersionV3 {
 					want = policy.gameType == GameTypeDayZ
 				}
+
 				got, err := shouldHashFileForSign(policy.version, policy.gameType, filename)
 				if err != nil {
 					t.Fatalf("shouldHashFileForSign(%s, %q): %v", policy.name, filename, err)
 				}
+
 				if got != want {
 					t.Errorf("shouldHashFileForSign(%s, %q)=%t, want %t", policy.name, filename, got, want)
 				}
@@ -506,6 +533,7 @@ func TestComputeSignFileHashEmptySentinels(t *testing.T) {
 			if version == SignVersionV3 {
 				payload = "gnihton"
 			}
+
 			//nolint:gosec // Empty-file hash sentinels are format-defined SHA-1 values.
 			want := sha1.Sum([]byte(payload))
 
@@ -520,6 +548,7 @@ func TestComputeSignFileHashEmptySentinels(t *testing.T) {
 					if err != nil {
 						t.Fatalf("computeSignFileHashFromReaderAt(%d, %s): %v", version, gameType, err)
 					}
+
 					if !bytes.Equal(got, want[:]) {
 						t.Errorf("empty filehash for %d/%s=%x, want %x", version, gameType, got, want)
 					}
@@ -543,6 +572,7 @@ func TestComputeHashSet_GameTypeOnlyChangesV2Hash3(t *testing.T) {
 			SizeHint: int64(len("nm-payload")),
 		},
 	}
+
 	if _, err := PackFile(context.Background(), outPath, inputs, PackOptions{}); err != nil {
 		t.Fatalf("PackFile(%s): %v", outPath, err)
 	}
@@ -551,6 +581,7 @@ func TestComputeHashSet_GameTypeOnlyChangesV2Hash3(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ComputeHashSet(Arma V2): %v", err)
 	}
+
 	dayZHashes, err := ComputeHashSet(outPath, SignVersionV2, GameTypeDayZ)
 	if err != nil {
 		t.Fatalf("ComputeHashSet(DayZ V2): %v", err)
@@ -559,6 +590,7 @@ func TestComputeHashSet_GameTypeOnlyChangesV2Hash3(t *testing.T) {
 	if armaHashes.Hash1 != dayZHashes.Hash1 || armaHashes.Hash2 != dayZHashes.Hash2 {
 		t.Fatal("hash1 and hash2 changed with game type")
 	}
+
 	if armaHashes.Hash3 == dayZHashes.Hash3 {
 		t.Fatal("hash3 did not change with V2 game-specific file selection")
 	}
@@ -627,16 +659,19 @@ func computePackedFileHashForTestUsingOrder(
 ) ([]byte, error) {
 	sorted := make([]EntryInfo, len(entries))
 	copy(sorted, entries)
+
 	if useLowerCaseSort {
 		sort.Slice(sorted, func(i, j int) bool {
 			n1 := strings.ToLower(strings.ReplaceAll(sorted[i].Path, "/", "\\"))
 			n2 := strings.ToLower(strings.ReplaceAll(sorted[j].Path, "/", "\\"))
+
 			return n1 < n2
 		})
 	}
 
 	h := sha1.New() //nolint:gosec // Test mirrors filehash SHA1 behavior.
 	hashedAny := false
+
 	for _, e := range sorted {
 		if e.Path == "" || e.DataSize == 0 {
 			continue
@@ -646,6 +681,7 @@ func computePackedFileHashForTestUsingOrder(
 		if err != nil {
 			return nil, err
 		}
+
 		if !ok {
 			continue
 		}
@@ -681,11 +717,13 @@ func computeDecompressedFileHashForTest(
 	sort.Slice(sorted, func(i, j int) bool {
 		n1 := strings.ToLower(strings.ReplaceAll(sorted[i].Path, "/", "\\"))
 		n2 := strings.ToLower(strings.ReplaceAll(sorted[j].Path, "/", "\\"))
+
 		return n1 < n2
 	})
 
 	h := sha1.New() //nolint:gosec // Test mirrors filehash SHA1 behavior.
 	hashedAny := false
+
 	for _, e := range sorted {
 		if e.Path == "" || e.DataSize == 0 {
 			continue
@@ -695,6 +733,7 @@ func computeDecompressedFileHashForTest(
 		if err != nil {
 			return nil, err
 		}
+
 		if !ok {
 			continue
 		}
@@ -706,6 +745,7 @@ func computeDecompressedFileHashForTest(
 
 		if _, err := io.Copy(h, rc); err != nil {
 			_ = rc.Close()
+
 			return nil, err
 		}
 

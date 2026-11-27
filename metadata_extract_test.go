@@ -57,6 +57,7 @@ func TestExtractWritesHeaderMetadataByDefault(t *testing.T) {
 			},
 		},
 	}
+
 	if _, err := PackFile(
 		context.Background(), archivePath, inputs, packOptions,
 	); err != nil {
@@ -67,10 +68,12 @@ func TestExtractWritesHeaderMetadataByDefault(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
+
 	defer func() { _ = reader.Close() }()
 
 	destination := t.TempDir()
 	callbackCount := 0
+
 	err = reader.Extract(
 		context.Background(),
 		destination,
@@ -84,6 +87,7 @@ func TestExtractWritesHeaderMetadataByDefault(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Extract: %v", err)
 	}
+
 	if callbackCount != 1 {
 		t.Fatalf("OnEntryDone callbacks = %d, want one payload entry", callbackCount)
 	}
@@ -92,6 +96,7 @@ func TestExtractWritesHeaderMetadataByDefault(t *testing.T) {
 	if err != nil || gotMetadata != metadata {
 		t.Fatalf("directory metadata = %+v, %v; want %+v", gotMetadata, err, metadata)
 	}
+
 	if _, err := os.Stat(filepath.Join(destination, "config.cpp")); err != nil {
 		t.Fatalf("extracted payload: %v", err)
 	}
@@ -102,10 +107,12 @@ func TestExtractMetadataOptionsAndCollisions(t *testing.T) {
 	t.Parallel()
 
 	archivePath := packMetadataTestArchive(t, []string{"a.txt", "b.txt"})
+
 	reader, err := Open(archivePath)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	defer func() { _ = reader.Close() }()
 
 	for _, options := range []ExtractOptions{
@@ -114,6 +121,7 @@ func TestExtractMetadataOptionsAndCollisions(t *testing.T) {
 	} {
 		destination := t.TempDir()
 		path := filepath.Join(destination, directoryMetadataFile)
+
 		if err := os.WriteFile(path, []byte("keep"), 0o600); err != nil {
 			t.Fatal(err)
 		}
@@ -134,46 +142,56 @@ func TestExtractMetadataOptionsAndCollisions(t *testing.T) {
 	); err != nil {
 		t.Fatalf("Extract(empty selection): %v", err)
 	}
+
 	if _, err := os.Stat(emptyDestination); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("empty selection destination stat error = %v, want absent", err)
 	}
 
 	emptyArchive := createManualPBOWithNamedEntries(t, nil)
+
 	emptyReader, err := Open(emptyArchive)
 	if err != nil {
 		t.Fatalf("Open empty PBO: %v", err)
 	}
+
 	defer func() { _ = emptyReader.Close() }()
 
 	emptyOutput := filepath.Join(t.TempDir(), "empty-output")
 	if err := emptyReader.Extract(context.Background(), emptyOutput, ExtractOptions{}); err != nil {
 		t.Fatalf("Extract empty PBO: %v", err)
 	}
+
 	if got, err := ReadDirectoryMetadata(emptyOutput); err != nil || got != (Metadata{}) {
 		t.Fatalf("empty PBO metadata = %+v, %v; want zero value", got, err)
 	}
 
 	collisionArchive := packMetadataTestArchive(t, []string{directoryMetadataFile, "payload.txt"})
+
 	collisionReader, err := Open(collisionArchive)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	defer func() { _ = collisionReader.Close() }()
 
 	collisionOutput := t.TempDir()
 	err = collisionReader.Extract(context.Background(), collisionOutput, ExtractOptions{})
+
 	if !errors.Is(err, ErrDuplicateEntryPath) {
 		t.Fatalf("reserved path error = %v, want ErrDuplicateEntryPath", err)
 	}
+
 	if entries, err := os.ReadDir(collisionOutput); err != nil || len(entries) != 0 {
 		t.Fatalf("files after reserved path error = %v, %v; want none", entries, err)
 	}
 
 	reservedArchive := packMetadataTestArchive(t, []string{directoryMetadataFile})
+
 	reservedReader, err := Open(reservedArchive)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	defer func() { _ = reservedReader.Close() }()
 
 	output := t.TempDir()
@@ -226,6 +244,7 @@ func TestExtractAndPackDirectoryMetadataRoundTrip(t *testing.T) {
 			},
 		},
 	}
+
 	if _, err := PackFile(
 		context.Background(), firstArchive, firstInputs, packOptions,
 	); err != nil {
@@ -242,8 +261,10 @@ func TestExtractAndPackDirectoryMetadataRoundTrip(t *testing.T) {
 		context.Background(), directory, ExtractOptions{},
 	); err != nil {
 		_ = reader.Close()
+
 		t.Fatalf("Extract first: %v", err)
 	}
+
 	if err := reader.Close(); err != nil {
 		t.Fatal(err)
 	}
@@ -252,9 +273,11 @@ func TestExtractAndPackDirectoryMetadataRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	secondArchive := filepath.Join(t.TempDir(), "second.pbo")
 	options := PackOptions{}
 	options.ApplyMetadata(metadata)
+
 	inputs := []Input{
 		{
 			Path: "config.cpp",
@@ -273,11 +296,13 @@ func TestExtractAndPackDirectoryMetadataRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	defer func() { _ = second.Close() }()
 
 	if got := second.Metadata(); got != metadata {
 		t.Fatalf("repacked metadata = %+v, want %+v", got, metadata)
 	}
+
 	if _, ok := second.Property("custom"); ok {
 		t.Fatal("arbitrary header was unexpectedly reconstructed from Metadata")
 	}
@@ -303,15 +328,19 @@ func TestExtractAndPackDirectoryMetadataRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	defer func() { _ = lowLevel.Close() }()
 
 	foundMetadataFile := false
+
 	for _, entry := range lowLevel.Entries() {
 		if entry.Path == directoryMetadataFile {
 			foundMetadataFile = true
+
 			break
 		}
 	}
+
 	if !foundMetadataFile {
 		t.Fatal("low-level Pack filtered an explicitly supplied .pbo.json payload")
 	}

@@ -92,14 +92,17 @@ func encodeHeaderSection(header []byte, headers []HeaderPair) []byte {
 	for _, h := range headers {
 		n += len(h.Key) + 1 + len(h.Value) + 1
 	}
+
 	buf := make([]byte, 0, n)
 	buf = append(buf, header...)
+
 	for _, h := range headers {
 		buf = append(buf, h.Key...)
 		buf = append(buf, 0)
 		buf = append(buf, h.Value...)
 		buf = append(buf, 0)
 	}
+
 	return append(buf, 0)
 }
 
@@ -112,6 +115,7 @@ func Pack(ctx context.Context, out io.WriteSeeker, inputs []Input, opts PackOpti
 	if err != nil {
 		return nil, err
 	}
+
 	if err := preparePackOutput(out); err != nil {
 		return nil, err
 	}
@@ -136,6 +140,7 @@ func PackFile(ctx context.Context, outPath string, inputs []Input, opts PackOpti
 	}
 
 	var result *PackResult
+
 	err = writePackFileAtomically(outPath, func(f *os.File) error {
 		details, err := rewriteArchiveDetailed(ctx, f, nil, rewritePlan, opts)
 		if err != nil {
@@ -153,7 +158,9 @@ func PackFile(ctx context.Context, outPath string, inputs []Input, opts PackOpti
 		}
 
 		var trailer [21]byte
+
 		copy(trailer[1:], hash1)
+
 		if _, err := f.WriteAt(trailer[:], fileEnd); err != nil {
 			return fmt.Errorf("write SHA1 trailer: %w", err)
 		}
@@ -163,6 +170,7 @@ func PackFile(ctx context.Context, outPath string, inputs []Input, opts PackOpti
 		}
 
 		result = details.packResult
+
 		return nil
 	})
 	if err != nil {
@@ -199,10 +207,12 @@ func PackAndHash(
 
 	opts.signHashVersion = signVersion
 	opts.signHashGameType = gameType
+
 	rewritePlan, opts, err := preparePackRequest(inputs, opts)
 	if err != nil {
 		return nil, hs, err
 	}
+
 	if err := preparePackOutput(out); err != nil {
 		return nil, hs, err
 	}
@@ -234,6 +244,7 @@ func PackAndHash(
 	}
 
 	prefix := pboPrefixFromHeaders(details.headers)
+
 	copy(hs.Hash1[:], hash1)
 	copy(hs.Hash2[:], computeSignHash2(hash1, nameHash, prefix))
 	copy(hs.Hash3[:], computeSignHash3(fileHash, nameHash, prefix))
@@ -262,12 +273,14 @@ func PackAndHashFile(
 
 	opts.signHashVersion = signVersion
 	opts.signHashGameType = gameType
+
 	rewritePlan, opts, err := preparePackRequest(inputs, opts)
 	if err != nil {
 		return nil, hs, err
 	}
 
 	var result *PackResult
+
 	err = writePackFileAtomically(outPath, func(f *os.File) error {
 		details, err := rewriteArchiveDetailed(ctx, f, nil, rewritePlan, opts)
 		if err != nil {
@@ -286,6 +299,7 @@ func PackAndHashFile(
 
 		nameHash := computeSignNameHash(details.entries)
 		fileHash := details.fileHash
+
 		if fileHash == nil {
 			fileHash, err = computeSignFileHashFromReaderAt(f, details.entries, signVersion, gameType)
 			if err != nil {
@@ -294,12 +308,15 @@ func PackAndHashFile(
 		}
 
 		prefix := pboPrefixFromHeaders(details.headers)
+
 		copy(hs.Hash1[:], hash1)
 		copy(hs.Hash2[:], computeSignHash2(hash1, nameHash, prefix))
 		copy(hs.Hash3[:], computeSignHash3(fileHash, nameHash, prefix))
 
 		var trailer [21]byte
+
 		copy(trailer[1:], hash1)
+
 		if _, err := f.WriteAt(trailer[:], fileEnd); err != nil {
 			return fmt.Errorf("write SHA1 trailer: %w", err)
 		}
@@ -309,6 +326,7 @@ func PackAndHashFile(
 		}
 
 		result = details.packResult
+
 		return nil
 	})
 	if err != nil {
@@ -325,16 +343,20 @@ func preparePackRequest(inputs []Input, opts PackOptions) ([]rewriteEntry, PackO
 	}
 
 	opts.applyDefaults()
+
 	rewritePlan, err := preparePackRewritePlan(inputs)
 	if err != nil {
 		return nil, opts, err
 	}
+
 	if err := validateHeaderProperties(opts.Headers); err != nil {
 		return nil, opts, err
 	}
+
 	if err := validateRewritePlanPaths(rewritePlan); err != nil {
 		return nil, opts, err
 	}
+
 	if _, err := newCompressMatcher(opts.CompressRules, opts.CompressMatcherOptions); err != nil {
 		return nil, opts, fmt.Errorf("compile compress rules: %w", err)
 	}
@@ -357,9 +379,11 @@ func preparePackOutput(out io.WriteSeeker) error {
 		if _, err := out.Seek(0, io.SeekStart); err != nil {
 			return fmt.Errorf("seek output start: %w", err)
 		}
+
 		if err := truncater.Truncate(0); err != nil {
 			return fmt.Errorf("truncate output: %w", err)
 		}
+
 		if _, err := out.Seek(0, io.SeekStart); err != nil {
 			return fmt.Errorf("rewind truncated output: %w", err)
 		}
@@ -375,10 +399,13 @@ func preparePackOutput(out io.WriteSeeker) error {
 	if err != nil {
 		return fmt.Errorf("check output size: %w", err)
 	}
+
 	if end != 0 {
 		_, restoreErr := out.Seek(position, io.SeekStart)
+
 		return errors.Join(ErrOutputNotEmpty, restoreErr)
 	}
+
 	if _, err := out.Seek(0, io.SeekStart); err != nil {
 		return fmt.Errorf("rewind empty output: %w", err)
 	}
@@ -390,6 +417,7 @@ func preparePackOutput(out io.WriteSeeker) error {
 func writePackFileAtomically(outPath string, build func(*os.File) error) (resultErr error) {
 	directory := filepath.Dir(outPath)
 	pattern := "." + filepath.Base(outPath) + ".tmp-*"
+
 	tempFile, err := os.CreateTemp(directory, pattern)
 	if err != nil {
 		return fmt.Errorf("create temporary PBO file: %w", err)
@@ -397,13 +425,16 @@ func writePackFileAtomically(outPath string, build func(*os.File) error) (result
 
 	tempPath := tempFile.Name()
 	installed := false
+
 	defer func() {
 		if tempFile != nil {
 			resultErr = errors.Join(resultErr, tempFile.Close())
 		}
+
 		if installed {
 			return
 		}
+
 		if err := os.Remove(tempPath); err != nil && !errors.Is(err, os.ErrNotExist) {
 			resultErr = errors.Join(resultErr, fmt.Errorf("remove temporary PBO file: %w", err))
 		}
@@ -412,20 +443,25 @@ func writePackFileAtomically(outPath string, build func(*os.File) error) (result
 	if err := build(tempFile); err != nil {
 		return fmt.Errorf("write temporary PBO file: %w", err)
 	}
+
 	if err := tempFile.Sync(); err != nil {
 		return fmt.Errorf("sync temporary PBO file: %w", err)
 	}
+
 	if err := tempFile.Close(); err != nil {
 		tempFile = nil
+
 		return fmt.Errorf("close temporary PBO file: %w", err)
 	}
 
 	tempFile = nil
+
 	if err := replaceOutputFile(tempPath, outPath); err != nil {
 		return err
 	}
 
 	installed = true
+
 	return nil
 }
 
@@ -441,6 +477,7 @@ func replaceOutputFileWithBackup(tempPath string, outPath string, backupPath str
 		if backupPath != "" {
 			return fmt.Errorf("target %q disappeared before replacement", outPath)
 		}
+
 		if err := os.Rename(tempPath, outPath); err != nil {
 			return fmt.Errorf("install PBO file: %w", err)
 		}
@@ -514,6 +551,7 @@ func preparePackRewritePlan(inputs []Input) ([]rewriteEntry, error) {
 		if err != nil {
 			return nil, err
 		}
+
 		if err := validateEntryPathWire(normalizedPath); err != nil {
 			return nil, fmt.Errorf("input %d: %w", i, err)
 		}
@@ -557,6 +595,7 @@ func validateEntryPathWire(path string) error {
 	if strings.IndexByte(path, 0) >= 0 {
 		return fmt.Errorf("%w: path contains NUL", ErrInvalidEntryPath)
 	}
+
 	if len(path) > maxNameLen {
 		return ErrFileNameTooLong
 	}
@@ -610,6 +649,7 @@ func rewriteArchive(
 	if err != nil {
 		return nil, err
 	}
+
 	if err := applySealedTransformToWriteSeeker(out, opts.SealedKey); err != nil {
 		return nil, err
 	}
@@ -636,9 +676,11 @@ func rewriteArchiveDetailed(
 	}
 
 	opts.applyDefaults()
+
 	if err := validateHeaderProperties(opts.Headers); err != nil {
 		return nil, err
 	}
+
 	if err := validateRewritePlanPaths(rewritePlan); err != nil {
 		return nil, err
 	}
@@ -653,6 +695,7 @@ func rewriteArchiveDetailed(
 
 	header := make([]byte, headerSize)
 	binary.LittleEndian.PutUint32(header[1:5], uint32(MimeHeader))
+
 	if _, err := w.Write(header); err != nil {
 		return nil, fmt.Errorf("write header: %w", err)
 	}
@@ -661,6 +704,7 @@ func rewriteArchiveDetailed(
 	for _, h := range opts.Headers {
 		key := h.Key
 		value := h.Value
+
 		if propertyKeyEqual(key, PropertyPrefix) {
 			value = NormalizePrefixHeader(value)
 		}
@@ -698,6 +742,7 @@ func rewriteArchiveDetailed(
 	}
 
 	var placeholder [20]byte
+
 	for _, item := range rewritePlan {
 		if _, err := w.WriteString(item.path); err != nil {
 			return nil, fmt.Errorf("write entry path: %w", err)
@@ -736,6 +781,7 @@ func rewriteArchiveDetailed(
 	written := make([]writtenEntry, 0, len(rewritePlan))
 	entries := make([]EntryInfo, 0, len(rewritePlan))
 	currentOffset := uint32(dataStart) //nolint:gosec // checked above against maxPBOData
+
 	var (
 		rawBytes                  int64
 		compressedBytes           int64
@@ -753,6 +799,7 @@ func rewriteArchiveDetailed(
 		hfTeeWriter io.Writer // io.MultiWriter(w, hfHasher); created once and reused
 		hfHashedAny bool
 	)
+
 	if opts.signHashVersion != 0 && !parseSealedKey(opts.SealedKey).enabled {
 		hfHasher = sha1.New() //nolint:gosec
 		hfTeeWriter = io.MultiWriter(w, hfHasher)
@@ -804,6 +851,7 @@ func rewriteArchiveDetailed(
 
 		// Select write target: tee to file hasher for sign-eligible entries.
 		entryDst := io.Writer(w)
+
 		if hfHasher != nil {
 			eligible, _ := shouldHashFileForSign(opts.signHashVersion, opts.signHashGameType, item.path)
 			if eligible {
@@ -847,6 +895,7 @@ func rewriteArchiveDetailed(
 	}
 
 	var fileHash []byte
+
 	if hfHasher != nil {
 		if !hfHashedAny {
 			if opts.signHashVersion == SignVersionV2 {
@@ -855,6 +904,7 @@ func rewriteArchiveDetailed(
 				_, _ = hfHasher.Write([]byte("gnihton"))
 			}
 		}
+
 		fileHash = hfHasher.Sum(nil)
 	}
 
@@ -870,6 +920,7 @@ func rewriteArchiveDetailed(
 		if _, err := out.Seek(entriesStart, io.SeekStart); err != nil {
 			return nil, fmt.Errorf("seek entry index: %w", err)
 		}
+
 		if _, err := out.Write(indexBuf); err != nil {
 			return nil, fmt.Errorf("write entry index: %w", err)
 		}
@@ -916,6 +967,7 @@ func writeRewriteInputPayload(
 	selection, selectErr := selectCompressionInput(opts, matcher, *item.input, rc)
 	if selectErr != nil {
 		_ = rc.Close()
+
 		return writtenEntry{}, selectErr
 	}
 
@@ -928,9 +980,11 @@ func writeRewriteInputPayload(
 		copyBuf,
 	)
 	closeErr := rc.Close()
+
 	if writeErr != nil {
 		return writtenEntry{}, writeErr
 	}
+
 	if closeErr != nil {
 		return writtenEntry{}, fmt.Errorf("close input %s: %w", item.input.Path, closeErr)
 	}
@@ -953,9 +1007,11 @@ func shouldUseCompressionForInput(opts PackOptions, matcher *compressMatcher, in
 	if in.SizeHint > int64(^uint32(0)) {
 		return false
 	}
+
 	if len(opts.CompressRules) == 0 {
 		return autoCompressionMayApply(in.Path)
 	}
+
 	if matcher == nil {
 		return false
 	}
@@ -1022,6 +1078,7 @@ func writeUncompressedPayload(
 	copyBuf []byte,
 ) (writtenEntry, error) {
 	maxEntrySize := int64(^uint32(0)) - int64(currentOffset)
+
 	streamed, err := copyPayloadBounded(dst, src, maxEntrySize, copyBuf)
 	if err != nil {
 		return writtenEntry{}, fmt.Errorf("stream input %s: %w", in.Path, err)
@@ -1045,9 +1102,11 @@ func shouldUseInMemoryCompressPath(opts PackOptions, sizeHint int64, maxEntrySiz
 	if sizeHint <= 0 {
 		return false
 	}
+
 	if sizeHint > maxEntrySize {
 		return false
 	}
+
 	if sizeHint > int64(opts.MaxCompressSize) {
 		return false
 	}
@@ -1069,6 +1128,7 @@ func shouldUseProfiledInMemoryPath(
 	if sizeHint > maxEntrySize || sizeHint > int64(opts.MaxCompressSize) {
 		return false
 	}
+
 	if bounds.max != 0 && sizeHint > int64(bounds.max) {
 		return false
 	}
@@ -1113,6 +1173,7 @@ func writeProfiledCandidatePayloadInMemory(
 	if bounds.max != 0 {
 		candidateLimit = min(candidateLimit, int64(bounds.max))
 	}
+
 	chunks, rawSize, overLimit, err := readCompressionCandidate(src, candidateLimit, in.SizeHint)
 	if err != nil {
 		return writtenEntry{}, fmt.Errorf("stream input %s: %w", in.Path, err)
@@ -1146,11 +1207,13 @@ func writeProfiledCandidatePayloadInMemory(
 	}
 
 	var compressed []byte
+
 	if len(chunks) == 1 {
 		compressed, err = compressLZSS(chunks[0])
 	} else {
 		compressed, err = compressLZSSReader(&byteChunksReader{chunks: chunks})
 	}
+
 	if err != nil {
 		return writtenEntry{}, fmt.Errorf("compress %s: %w", in.Path, err)
 	}
@@ -1171,6 +1234,7 @@ func writeProfiledCandidatePayloadInMemory(
 	record.dataSize = dataSize
 	record.originalSize = originalSize
 	record.mime = MimeCompress
+
 	if err := writePayloadBytes(dst, compressed); err != nil {
 		return writtenEntry{}, fmt.Errorf("write payload %s: %w", in.Path, err)
 	}
@@ -1183,6 +1247,7 @@ func readCompressionCandidate(src io.Reader, limit int64, sizeHint int64) ([][]b
 	if src == nil {
 		return nil, 0, false, ErrNilReader
 	}
+
 	if limit < 0 || limit == int64(^uint64(0)>>1) {
 		return nil, 0, false, ErrSizeOverflow
 	}
@@ -1190,24 +1255,33 @@ func readCompressionCandidate(src io.Reader, limit int64, sizeHint int64) ([][]b
 	readLimit := limit + 1
 	chunkSize := int64(compressionCandidateChunkSize)
 	initialChunkSize := chunkSize
+
 	if sizeHint > 0 && sizeHint < chunkSize {
 		initialChunkSize = sizeHint
 	}
+
 	chunks := make([][]byte, 0)
+
 	var total int64
 
 	emptyReads := 0
+
 	for total < readLimit {
 		var firstByte byte
+
 		hasFirstByte := false
+
 		if total > 0 {
 			for {
 				var probe [1]byte
+
 				n, err := src.Read(probe[:])
+
 				if n > 0 {
 					emptyReads = 0
 					firstByte = probe[0]
 					hasFirstByte = true
+
 					if err != nil && err != io.EOF {
 						return nil, total + 1, false, err
 					}
@@ -1215,6 +1289,7 @@ func readCompressionCandidate(src io.Reader, limit int64, sizeHint int64) ([][]b
 					if err == io.EOF {
 						chunks = append(chunks, []byte{firstByte})
 						total++
+
 						return chunks, total, total > limit, nil
 					}
 
@@ -1224,6 +1299,7 @@ func readCompressionCandidate(src io.Reader, limit int64, sizeHint int64) ([][]b
 				if err == io.EOF {
 					return chunks, total, total > limit, nil
 				}
+
 				if err != nil {
 					return nil, total, false, err
 				}
@@ -1239,9 +1315,11 @@ func readCompressionCandidate(src io.Reader, limit int64, sizeHint int64) ([][]b
 		if total == 0 {
 			currentChunkSize = initialChunkSize
 		}
+
 		currentChunkSize = min(currentChunkSize, readLimit-total)
 		chunk := make([]byte, int(currentChunkSize))
 		filled := 0
+
 		if hasFirstByte {
 			chunk[0] = firstByte
 			filled = 1
@@ -1250,6 +1328,7 @@ func readCompressionCandidate(src io.Reader, limit int64, sizeHint int64) ([][]b
 		for filled < len(chunk) {
 			n, err := src.Read(chunk[filled:])
 			filled += n
+
 			if n > 0 {
 				emptyReads = 0
 			}
@@ -1298,12 +1377,14 @@ func writeRawCompressionFallback(
 	}
 
 	remaining := maxEntrySize - prefixSize
+
 	streamed, err := copyPayloadBounded(dst, src, remaining, copyBuf)
 	if err != nil {
 		return writtenEntry{}, fmt.Errorf("stream input %s: %w", in.Path, err)
 	}
 
 	total := prefixSize + streamed
+
 	dataSize, err := checkedDataSize(in.Path, total, currentOffset)
 	if err != nil {
 		return writtenEntry{}, err
@@ -1334,6 +1415,7 @@ func writePayloadBytes(dst io.Writer, payload []byte) error {
 	if err != nil {
 		return err
 	}
+
 	if n != len(payload) {
 		return io.ErrShortWrite
 	}
@@ -1351,16 +1433,19 @@ func writeSourcePackedPayload(
 	copyBuf []byte,
 ) (writtenEntry, error) {
 	size := int64(entry.DataSize)
+
 	dataSize, err := checkedDataSize(path, size, currentOffset)
 	if err != nil {
 		return writtenEntry{}, err
 	}
 
 	sr := io.NewSectionReader(src, int64(entry.Offset), size)
+
 	written, err := copyPayloadBounded(dst, sr, size, copyBuf)
 	if err != nil {
 		return writtenEntry{}, fmt.Errorf("copy packed entry %s: %w", path, err)
 	}
+
 	if written != size {
 		return writtenEntry{}, fmt.Errorf("copy packed entry %s: short read (%d/%d)", path, written, size)
 	}
@@ -1379,21 +1464,27 @@ func copyPayloadBounded(dst io.Writer, src io.Reader, limit int64, buf []byte) (
 	if dst == nil {
 		return 0, ErrNilWriter
 	}
+
 	if src == nil {
 		return 0, ErrNilReader
 	}
+
 	if limit < 0 {
 		return 0, ErrSizeOverflow
 	}
+
 	if len(buf) == 0 {
 		buf = make([]byte, 32*1024)
 	}
 
 	var written int64
+
 	emptyReads := 0
+
 	for written < limit {
 		chunkSize := len(buf)
 		remaining := limit - written
+
 		if int64(chunkSize) > remaining {
 			chunkSize = int(remaining)
 		}
@@ -1407,10 +1498,12 @@ func copyPayloadBounded(dst io.Writer, src io.Reader, limit int64, buf []byte) (
 			if writeErr != nil {
 				return written, writeErr
 			}
+
 			if nw != n {
 				return written, io.ErrShortWrite
 			}
 		}
+
 		if n == 0 && readErr == nil {
 			emptyReads++
 			if emptyReads > 100 {
@@ -1432,10 +1525,13 @@ func copyPayloadBounded(dst io.Writer, src io.Reader, limit int64, buf []byte) (
 	// If we consumed exactly the limit, probe one extra byte to ensure source is not longer.
 	if written == limit {
 		var probe [1]byte
+
 		n, err := src.Read(probe[:])
+
 		if n > 0 {
 			return written, ErrSizeOverflow
 		}
+
 		if err != nil && err != io.EOF {
 			return written, err
 		}
@@ -1478,13 +1574,16 @@ func validateUniqueEntryPaths(inputs []Input) error {
 // Caller writes it in a single operation to replace  previous per-entry seek/write patch loop.
 func buildEntryIndexBlock(plan []rewriteEntry, written []writtenEntry) []byte {
 	var n int
+
 	for _, item := range plan {
 		n += len(item.path) + 1 + 20
 	}
+
 	n += 1 + 20 // sentinel: null name + 20 zero fields (zero-init by make)
 
 	buf := make([]byte, n)
 	off := 0
+
 	for i, item := range plan {
 		off += copy(buf[off:], item.path)
 		buf[off] = 0
@@ -1496,10 +1595,12 @@ func buildEntryIndexBlock(plan []rewriteEntry, written []writtenEntry) []byte {
 		binary.LittleEndian.PutUint32(buf[off+8:off+12], 0)
 		binary.LittleEndian.PutUint32(buf[off+12:off+16], record.timestamp)
 		binary.LittleEndian.PutUint32(buf[off+16:off+20], record.dataSize)
+
 		off += 20
 	}
 
 	buf[off] = 0 // sentinel null name; remaining 20 bytes stay zero from make
+
 	return buf
 }
 

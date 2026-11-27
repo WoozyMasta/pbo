@@ -57,6 +57,7 @@ func readLegacyDirectoryMetadata(
 	entries []os.DirEntry,
 ) (Metadata, bool, error) {
 	var metadata Metadata
+
 	found := false
 	values := make(map[string]string, 3)
 	valueFound := make(map[string]bool, 3)
@@ -78,6 +79,7 @@ func readLegacyDirectoryMetadata(
 			}
 
 			found = true
+
 			if valueFound[candidate.field] && values[candidate.field] != value {
 				return Metadata{}, false, fmt.Errorf(
 					"legacy files for %q disagree at %q: %w",
@@ -93,9 +95,11 @@ func readLegacyDirectoryMetadata(
 	if value, ok := values[PropertyPrefix]; ok {
 		metadata.Prefix = value
 	}
+
 	if value, ok := values[PropertyVersion]; ok {
 		metadata.Version = value
 	}
+
 	if value, ok := values[PropertyProduct]; ok {
 		metadata.Product = value
 	}
@@ -110,9 +114,11 @@ func parsePBOManagerMetadata(data []byte) (Metadata, bool, error) {
 	}
 
 	var document map[string]json.RawMessage
+
 	if err := json.Unmarshal(data, &document); err != nil {
 		return Metadata{}, false, fmt.Errorf("decode PBO Manager JSON: %w: %w", ErrInvalidMetadata, err)
 	}
+
 	if document == nil {
 		return Metadata{}, false, fmt.Errorf("PBO Manager JSON must be an object: %w", ErrInvalidMetadata)
 	}
@@ -121,18 +127,22 @@ func parsePBOManagerMetadata(data []byte) (Metadata, bool, error) {
 	if !ok {
 		return Metadata{}, false, nil
 	}
+
 	if bytes.Equal(bytes.TrimSpace(headerData), []byte("null")) {
 		return Metadata{}, false, fmt.Errorf("PBO Manager headers must be an array: %w", ErrInvalidMetadata)
 	}
 
 	var headers []json.RawMessage
+
 	if err := json.Unmarshal(headerData, &headers); err != nil || headers == nil {
 		return Metadata{}, false, fmt.Errorf("PBO Manager headers must be an array: %w", ErrInvalidMetadata)
 	}
 
 	var state metadataAccumulator
+
 	for index, headerData := range headers {
 		var header map[string]json.RawMessage
+
 		if err := json.Unmarshal(headerData, &header); err != nil || header == nil {
 			return Metadata{}, false, fmt.Errorf(
 				"PBO Manager header %d must be an object: %w", index, ErrInvalidMetadata,

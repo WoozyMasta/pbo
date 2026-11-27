@@ -55,6 +55,7 @@ func TestPackFileAndOpenWithOptions_SealedKeyRoundTrip(t *testing.T) {
 
 	sealedOpts := packOpts
 	sealedOpts.SealedKey = &key
+
 	if _, err := PackFile(context.Background(), sealedPath, inputs, sealedOpts); err != nil {
 		t.Fatalf("PackFile sealed: %v", err)
 	}
@@ -72,6 +73,7 @@ func TestPackFileAndOpenWithOptions_SealedKeyRoundTrip(t *testing.T) {
 	if bytes.Equal(plainData, sealedData) {
 		t.Fatal("sealed output must differ from plain output")
 	}
+
 	if sealedData[len(sealedData)-sealedTrailerSize] == 0 {
 		t.Fatal("sealed transform did not transform the PBO trailer marker")
 	}
@@ -80,26 +82,32 @@ func TestPackFileAndOpenWithOptions_SealedKeyRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("OpenWithOptions sealed: %v", err)
 	}
+
 	defer func() { _ = r.Close() }()
 
 	entries := r.Entries()
 	if len(entries) != 2 {
 		t.Fatalf("len(entries)=%d, want 2", len(entries))
 	}
+
 	trailer, ok := r.SHA1Trailer()
 	if !ok {
 		t.Fatal("SHA1Trailer() did not verify the sealed archive trailer")
 	}
 
 	var storedDigest [sealedDigestSize]byte
+
 	copy(storedDigest[:], sealedData[len(sealedData)-sealedDigestSize:])
+
 	if trailer != storedDigest {
 		t.Fatalf("SHA1 trailer = %x, want unchanged digest %x", trailer, storedDigest)
 	}
+
 	hashSet, err := computeHashSetFromReader(r, SignVersionV2, GameTypeArma)
 	if err != nil {
 		t.Fatalf("computeHashSetFromReader: %v", err)
 	}
+
 	if hashSet.Hash1 != trailer {
 		t.Fatalf("sealed hash1 = %x, want trailer digest %x", hashSet.Hash1, trailer)
 	}
@@ -108,6 +116,7 @@ func TestPackFileAndOpenWithOptions_SealedKeyRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ReadEntry config.cpp: %v", err)
 	}
+
 	if string(data) != "class CfgPatches {};" {
 		t.Fatalf("config.cpp payload=%q, want class CfgPatches {};", data)
 	}
@@ -128,6 +137,7 @@ func TestPackFileAndOpenWithOptions_SealedKeyRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("OpenWithOptions forced trailer: %v", err)
 	}
+
 	_ = forced.Close()
 }
 
@@ -148,16 +158,20 @@ func TestPackAndHashWithSealedKeyRoundTrip(t *testing.T) {
 		t.Parallel()
 
 		path := filepath.Join(t.TempDir(), "archive.pbo")
+
 		file, err := os.OpenFile(path, os.O_RDWR|os.O_CREATE|os.O_TRUNC, 0o600)
 		if err != nil {
 			t.Fatalf("OpenFile: %v", err)
 		}
+
 		if _, _, err := PackAndHash(
 			context.Background(), file, inputs, options, SignVersionV3, GameTypeDayZ,
 		); err != nil {
 			_ = file.Close()
+
 			t.Fatalf("PackAndHash: %v", err)
 		}
+
 		if err := file.Close(); err != nil {
 			t.Fatalf("Close: %v", err)
 		}
@@ -166,12 +180,14 @@ func TestPackAndHashWithSealedKeyRoundTrip(t *testing.T) {
 		if err != nil {
 			t.Fatalf("OpenWithOptions: %v", err)
 		}
+
 		defer func() { _ = reader.Close() }()
 
 		got, err := reader.ReadEntry("payload.bin")
 		if err != nil {
 			t.Fatalf("ReadEntry: %v", err)
 		}
+
 		if string(got) != "payload" {
 			t.Fatalf("payload = %q, want payload", got)
 		}
@@ -181,6 +197,7 @@ func TestPackAndHashWithSealedKeyRoundTrip(t *testing.T) {
 		t.Parallel()
 
 		path := filepath.Join(t.TempDir(), "archive.pbo")
+
 		_, hashes, err := PackAndHashFile(
 			context.Background(), path, inputs, options, SignVersionV3, GameTypeDayZ,
 		)
@@ -192,12 +209,14 @@ func TestPackAndHashWithSealedKeyRoundTrip(t *testing.T) {
 		if err != nil {
 			t.Fatalf("OpenWithOptions: %v", err)
 		}
+
 		defer func() { _ = reader.Close() }()
 
 		got, err := reader.ReadEntry("payload.bin")
 		if err != nil {
 			t.Fatalf("ReadEntry: %v", err)
 		}
+
 		if string(got) != "payload" {
 			t.Fatalf("payload = %q, want payload", got)
 		}
@@ -206,6 +225,7 @@ func TestPackAndHashWithSealedKeyRoundTrip(t *testing.T) {
 		if !ok {
 			t.Fatal("SHA1Trailer() did not verify")
 		}
+
 		if hashes.Hash1 != trailer {
 			t.Fatalf("hash1 = %x, want verified trailer %x", hashes.Hash1, trailer)
 		}
@@ -233,6 +253,7 @@ func TestSealedTransform_LargeHeaderCrossesBlockBoundary(t *testing.T) {
 			Value: strings.Repeat("x", sealedBlockSize+128),
 		}},
 	}
+
 	if _, err := PackFile(context.Background(), plainPath, inputs, options); err != nil {
 		t.Fatalf("PackFile plain: %v", err)
 	}
@@ -246,6 +267,7 @@ func TestSealedTransform_LargeHeaderCrossesBlockBoundary(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ReadFile plain: %v", err)
 	}
+
 	if err := applySealedTransformBySegments(plainData, &key); err != nil {
 		t.Fatalf("reference transform: %v", err)
 	}
@@ -254,6 +276,7 @@ func TestSealedTransform_LargeHeaderCrossesBlockBoundary(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ReadFile sealed: %v", err)
 	}
+
 	if !bytes.Equal(sealedData, plainData) {
 		t.Fatal("sealed output differs from block-aligned reference transform")
 	}
@@ -262,12 +285,15 @@ func TestSealedTransform_LargeHeaderCrossesBlockBoundary(t *testing.T) {
 	if err != nil {
 		t.Fatalf("OpenFile plain Pack output: %v", err)
 	}
+
 	if _, err := Pack(
 		context.Background(), plainPackFile, inputs, PackOptions{Headers: options.Headers},
 	); err != nil {
 		_ = plainPackFile.Close()
+
 		t.Fatalf("Pack plain: %v", err)
 	}
+
 	if err := plainPackFile.Close(); err != nil {
 		t.Fatalf("Close plain Pack output: %v", err)
 	}
@@ -276,6 +302,7 @@ func TestSealedTransform_LargeHeaderCrossesBlockBoundary(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ReadFile plain Pack output: %v", err)
 	}
+
 	if err := applySealedTransformBySegments(plainPackData, &key); err != nil {
 		t.Fatalf("reference transform plain Pack output: %v", err)
 	}
@@ -284,10 +311,13 @@ func TestSealedTransform_LargeHeaderCrossesBlockBoundary(t *testing.T) {
 	if err != nil {
 		t.Fatalf("OpenFile Pack output: %v", err)
 	}
+
 	if _, err := Pack(context.Background(), packFile, inputs, options); err != nil {
 		_ = packFile.Close()
+
 		t.Fatalf("Pack sealed: %v", err)
 	}
+
 	if err := packFile.Close(); err != nil {
 		t.Fatalf("Close Pack output: %v", err)
 	}
@@ -296,6 +326,7 @@ func TestSealedTransform_LargeHeaderCrossesBlockBoundary(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ReadFile Pack output: %v", err)
 	}
+
 	if !bytes.Equal(packData, plainPackData) {
 		t.Fatal("Pack output differs from block-aligned reference transform")
 	}
@@ -304,18 +335,22 @@ func TestSealedTransform_LargeHeaderCrossesBlockBoundary(t *testing.T) {
 	if err != nil {
 		t.Fatalf("OpenWithOptions: %v", err)
 	}
+
 	defer func() { _ = reader.Close() }()
 
 	got, err := reader.ReadEntry("payload.bin")
 	if err != nil {
 		t.Fatalf("ReadEntry: %v", err)
 	}
+
 	if string(got) != "payload" {
 		t.Fatalf("payload = %q, want payload", got)
 	}
+
 	if _, ok := reader.SHA1Trailer(); !ok {
 		t.Fatal("SHA1Trailer() did not verify large-header archive")
 	}
+
 	if _, err := ReadHeadersWithOptions(path, ReaderOptions{
 		SealedKey:   &key,
 		TrailerMode: TrailerModePresent,
@@ -330,6 +365,7 @@ func TestSealedTrailerDetection_NoTrailerZeroCandidate(t *testing.T) {
 	key := sealedTestKey()
 	path := filepath.Join(t.TempDir(), "sealed-no-trailer.pbo")
 	payload := bytes.Repeat([]byte{0x42}, 128)
+
 	if _, err := PackFile(context.Background(), path, []Input{{
 		Path: "payload.bin",
 		Open: func() (io.ReadCloser, error) {
@@ -343,12 +379,15 @@ func TestSealedTrailerDetection_NoTrailerZeroCandidate(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ReadFile: %v", err)
 	}
+
 	body := data[:len(data)-sealedTrailerSize]
 	body[len(body)-sealedTrailerSize] = 0
+
 	root, err := os.OpenRoot(filepath.Dir(path))
 	if err != nil {
 		t.Fatalf("open fixture directory: %v", err)
 	}
+
 	defer func() { _ = root.Close() }()
 
 	if err := root.WriteFile(filepath.Base(path), body, 0o600); err != nil {
@@ -359,10 +398,13 @@ func TestSealedTrailerDetection_NoTrailerZeroCandidate(t *testing.T) {
 	if err != nil {
 		t.Fatalf("open fixture for sealed transform: %v", err)
 	}
+
 	if err := ToggleSealedInPlace(file, &key); err != nil {
 		_ = file.Close()
+
 		t.Fatalf("ToggleSealedInPlace: %v", err)
 	}
+
 	if err := file.Close(); err != nil {
 		t.Fatalf("close transformed fixture: %v", err)
 	}
@@ -371,10 +413,13 @@ func TestSealedTrailerDetection_NoTrailerZeroCandidate(t *testing.T) {
 	if err != nil {
 		t.Fatalf("OpenWithOptions auto trailer: %v", err)
 	}
+
 	if entries := r.Entries(); len(entries) != 1 || entries[0].Path != "payload.bin" {
 		_ = r.Close()
+
 		t.Fatalf("Entries() = %#v, want payload.bin", entries)
 	}
+
 	if err := r.Close(); err != nil {
 		t.Fatalf("Close auto reader: %v", err)
 	}
@@ -386,6 +431,7 @@ func TestSealedTrailerDetection_NoTrailerZeroCandidate(t *testing.T) {
 	if err != nil {
 		t.Fatalf("OpenWithOptions forced absent: %v", err)
 	}
+
 	_ = r.Close()
 }
 
@@ -394,6 +440,7 @@ func TestSealedKey_NilIsNoop(t *testing.T) {
 
 	raw := []byte("abc")
 	got := append([]byte(nil), raw...)
+
 	if err := applySealedTransformInPlace(got, nil); err != nil {
 		t.Fatalf("applySealedTransformInPlace nil key: %v", err)
 	}
@@ -415,12 +462,14 @@ func TestSealedTransformBatched_MatchesSegmentTransformAndRoundTrips(t *testing.
 	}}, PackOptions{}); err != nil {
 		t.Fatalf("PackFile: %v", err)
 	}
+
 	base, err := os.ReadFile(basePath)
 	if err != nil {
 		t.Fatalf("ReadFile: %v", err)
 	}
 
 	key := sealedTestKey()
+
 	for _, size := range []int{
 		sealedBlockSize - 1,
 		sealedBlockSize,
@@ -437,6 +486,7 @@ func TestSealedTransformBatched_MatchesSegmentTransformAndRoundTrips(t *testing.
 
 			original := make([]byte, size)
 			copy(original, base)
+
 			for i := len(base); i < len(original); i++ {
 				original[i] = original[i%len(base)]
 			}
@@ -452,6 +502,7 @@ func TestSealedTransformBatched_MatchesSegmentTransformAndRoundTrips(t *testing.
 			); err != nil {
 				t.Fatalf("batched transform: %v", err)
 			}
+
 			if !bytes.Equal(got, want) {
 				t.Fatal("batched transform differs from segment reference")
 			}
@@ -461,6 +512,7 @@ func TestSealedTransformBatched_MatchesSegmentTransformAndRoundTrips(t *testing.
 			); err != nil {
 				t.Fatalf("second batched transform: %v", err)
 			}
+
 			if !bytes.Equal(got, original) {
 				t.Fatal("double transform did not restore original bytes")
 			}
@@ -471,6 +523,7 @@ func TestSealedTransformBatched_MatchesSegmentTransformAndRoundTrips(t *testing.
 // applySealedTransformBySegments provides a block-aligned reference transform for tests.
 func applySealedTransformBySegments(data []byte, keyValue *SealedKey) error {
 	key := parseSealedKey(keyValue)
+
 	layout, err := buildSealedLayout(bytes.NewReader(data), int64(len(data)), ReaderLimits{})
 	if err != nil {
 		return err
@@ -486,9 +539,11 @@ func applySealedTransformBySegments(data []byte, keyValue *SealedKey) error {
 	for blockStart := int64(0); blockStart < layout.transformEnd; blockStart += sealedBlockSize {
 		segmentStart := maxInt64(blockStart, layout.headerSkip)
 		segmentEnd := minInt64(blockStart+sealedBlockSize, layout.transformEnd)
+
 		if segmentStart >= segmentEnd {
 			continue
 		}
+
 		streamPos, err := checkedInt64ToUint32(blockStart)
 		if err != nil {
 			return err
@@ -519,6 +574,7 @@ func TestEditorCommit_SealedKeyRoundTrip(t *testing.T) {
 
 	key := sealedTestKey()
 	pboPath := filepath.Join(t.TempDir(), "archive.pbo")
+
 	err := createTestPBO(pboPath, map[string][]byte{
 		"a.txt": []byte("old-a"),
 		"b.txt": []byte("keep-b"),
@@ -557,12 +613,14 @@ func TestEditorCommit_SealedKeyRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("OpenWithOptions sealed: %v", err)
 	}
+
 	defer func() { _ = r.Close() }()
 
 	gotA, err := r.ReadEntry("a.txt")
 	if err != nil {
 		t.Fatalf("ReadEntry a.txt: %v", err)
 	}
+
 	if string(gotA) != "new-a" {
 		t.Fatalf("a.txt payload=%q, want new-a", gotA)
 	}
@@ -571,6 +629,7 @@ func TestEditorCommit_SealedKeyRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ReadEntry b.txt: %v", err)
 	}
+
 	if string(gotB) != "keep-b" {
 		t.Fatalf("b.txt payload=%q, want keep-b", gotB)
 	}
@@ -602,6 +661,7 @@ func TestSealedTransform_RandomBytesRoundTrip(t *testing.T) {
 
 	for i := range 64 {
 		pboPath := filepath.Join(baseDir, fmt.Sprintf("random-%d.pbo", i))
+
 		f, err := os.OpenFile(pboPath, os.O_RDWR|os.O_CREATE|os.O_TRUNC, 0o600)
 		if err != nil {
 			t.Fatalf("open output file: %v", err)
@@ -609,6 +669,7 @@ func TestSealedTransform_RandomBytesRoundTrip(t *testing.T) {
 
 		if _, err := Pack(context.Background(), f, inputs, PackOptions{}); err != nil {
 			_ = f.Close()
+
 			t.Fatalf("Pack: %v", err)
 		}
 
@@ -622,6 +683,7 @@ func TestSealedTransform_RandomBytesRoundTrip(t *testing.T) {
 		}
 
 		var key SealedKey
+
 		if _, err := rng.Read(key[:]); err != nil {
 			t.Fatalf("rng.Read key: %v", err)
 		}
@@ -643,6 +705,7 @@ func TestSealedTransform_RandomBytesRoundTrip(t *testing.T) {
 
 func sealedTestKey() SealedKey {
 	var key SealedKey
+
 	copy(key[:], []byte("test-sealed-key!"))
 
 	return key

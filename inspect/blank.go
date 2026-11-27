@@ -50,6 +50,7 @@ func scanBlankOnly(data []byte) blankScanResult {
 					current = data[position]
 					if current == '\r' || current == '\n' {
 						position++
+
 						break
 					}
 
@@ -65,10 +66,12 @@ func scanBlankOnly(data []byte) blankScanResult {
 				// A block comment is ignorable only if its closing delimiter is present in this payload.
 				position += 2
 				closed := false
+
 				for position < len(data) {
 					if data[position] == '*' && position+1 < len(data) && data[position+1] == '/' {
 						position += 2
 						closed = true
+
 						break
 					}
 
@@ -132,6 +135,7 @@ func isInvalidUTF8Lead(data []byte) bool {
 	}
 
 	_, width := utf8.DecodeRune(data)
+
 	return width == 1
 }
 
@@ -148,5 +152,6 @@ func scanCommentRune(data []byte) (int, bool) {
 
 	// Validate multibyte text even inside comments; invalid bytes must not be hidden by comment stripping.
 	_, width := utf8.DecodeRune(data)
+
 	return width, width == 1
 }
