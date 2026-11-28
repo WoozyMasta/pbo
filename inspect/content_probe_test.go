@@ -20,8 +20,8 @@ func TestSelectContentProbePreservesContentEvidenceAndText(t *testing.T) {
 	reader := openTestReader(t, []archiveEntry{
 		{name: "renamed.txt", data: []byte("ODOL")},
 		{name: "bare.unknownext", data: []byte("ODOL")},
-		{name: "resource.c", data: append([]byte("\x89PNG\r\n\x1a\n"), bytes.Repeat([]byte{0}, 152)...)},
-		{name: "wrong.png", data: append([]byte("ODOL"), bytes.Repeat([]byte{0}, 156)...)},
+		{name: "resource.c", data: append([]byte("\x89PNG\r\n\x1a\n"), make([]byte, 152)...)},
+		{name: "wrong.png", data: append([]byte("ODOL"), make([]byte, 156)...)},
 		{name: "script.paa", data: textPayload},
 	})
 
@@ -75,7 +75,7 @@ func TestSelectBinaryPoliciesRequireCompleteEvidence(t *testing.T) {
 	reader := openTestReader(t, []archiveEntry{
 		{name: "unknown.bin", data: completeUnknown},
 		{name: "short.bin", data: []byte{0}},
-		{name: "known.bin", data: append([]byte("\x89PNG\r\n\x1a\n"), bytes.Repeat([]byte{0}, 152)...)},
+		{name: "known.bin", data: append([]byte("\x89PNG\r\n\x1a\n"), make([]byte, 152)...)},
 	})
 
 	selection, err := inspect.Select(context.Background(), reader, inspect.Options{

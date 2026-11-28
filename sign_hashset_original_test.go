@@ -329,7 +329,7 @@ func assertSHA256(t *testing.T, data []byte, want, name string) {
 	t.Helper()
 
 	digest := sha256.Sum256(data)
-	if got := hex.EncodeToString(digest[:]); got != strings.ToLower(want) {
+	if got := hex.EncodeToString(digest[:]); !strings.EqualFold(got, want) {
 		t.Errorf("%s SHA-256=%s, want %s", name, got, want)
 	}
 }

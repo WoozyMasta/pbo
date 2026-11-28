@@ -115,7 +115,7 @@ func BenchmarkInspectMetadataOnlyHundredThousand(b *testing.B) {
 }
 
 func BenchmarkInspectProbeMagicHundredThousand(b *testing.B) {
-	magic := append([]byte("\x89PNG\r\n\x1a\n"), bytes.Repeat([]byte{0}, 152)...)
+	magic := append([]byte("\x89PNG\r\n\x1a\n"), make([]byte, 152)...)
 	archive := buildInspectArchive(100000, magic)
 
 	reader, err := pbo.NewReaderFromReaderAt(bytes.NewReader(archive), int64(len(archive)))

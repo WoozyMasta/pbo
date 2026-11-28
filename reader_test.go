@@ -1344,7 +1344,7 @@ func createManualPBOWithJunkEntries(t *testing.T) string {
 	}
 
 	for _, spec := range specs {
-		if _, err := f.Write([]byte(spec.name + "\x00")); err != nil {
+		if _, err := f.WriteString(spec.name + "\x00"); err != nil {
 			_ = f.Close()
 
 			t.Fatalf("write name: %v", err)

@@ -49,7 +49,7 @@ func createManualPBOWithEntryPath(t *testing.T, entryPath string, payload []byte
 		t.Fatal(err)
 	}
 
-	if _, err := f.Write([]byte(entryPath + "\x00")); err != nil {
+	if _, err := f.WriteString(entryPath + "\x00"); err != nil {
 		if closeErr := f.Close(); closeErr != nil {
 			t.Errorf("close after entry name error: %v", closeErr)
 		}

@@ -278,7 +278,7 @@ func TestSelectScanCompressedSmallReportsTrailingDataAndHeuristicCompression(t *
 }
 
 func TestSelectScanCompressedSmallAppliesContentTypeFiltersToDecodedBytes(t *testing.T) {
-	image := append([]byte("\x89PNG\r\n\x1a\n"), bytes.Repeat([]byte{0}, 152)...)
+	image := append([]byte("\x89PNG\r\n\x1a\n"), make([]byte, 152)...)
 	reader := openTestReader(t, []archiveEntry{{
 		name:         "resource.bin",
 		mime:         pbo.MimeCompress,

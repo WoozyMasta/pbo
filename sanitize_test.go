@@ -8,7 +8,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/binary"
-	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -365,7 +364,7 @@ func createManualPBOWithNamedEntries(t *testing.T, entries []manualEntry) string
 	}
 
 	for _, e := range entries {
-		if _, err := io.WriteString(f, e.name); err != nil {
+		if _, err := f.WriteString(e.name); err != nil {
 			_ = f.Close()
 
 			t.Fatalf("write name: %v", err)

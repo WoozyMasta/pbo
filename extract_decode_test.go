@@ -304,7 +304,7 @@ func createDecodeFixturePBO(t *testing.T, entries []decodeFixtureEntry) string {
 	}
 
 	for _, entry := range entries {
-		if _, err := io.WriteString(file, entry.name); err != nil {
+		if _, err := file.WriteString(entry.name); err != nil {
 			_ = file.Close()
 
 			t.Fatalf("write entry name: %v", err)

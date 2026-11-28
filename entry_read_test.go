@@ -7,6 +7,7 @@ package pbo
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"math"
 	"path/filepath"
@@ -101,7 +102,7 @@ func TestCheckedUint32ToInt(t *testing.T) {
 	for _, value := range []uint32{0, 1, math.MaxInt32, math.MaxUint32} {
 		got, err := checkedUint32ToInt(value)
 		if uint64(value) > uint64(math.MaxInt) {
-			if err != ErrSizeOverflow {
+			if !errors.Is(err, ErrSizeOverflow) {
 				t.Errorf("checkedUint32ToInt(%d) error=%v, want ErrSizeOverflow", value, err)
 			}
 

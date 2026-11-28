@@ -5,6 +5,7 @@
 package pbo
 
 import (
+	"bytes"
 	"errors"
 	"os"
 	"path/filepath"
@@ -392,7 +393,7 @@ func TestDirectoryMetadataFilesAndSafeWrite(t *testing.T) {
 	}
 
 	after, err := os.ReadFile(filepath.Join(dir, directoryMetadataFile))
-	if err != nil || string(after) != string(before) {
+	if err != nil || !bytes.Equal(after, before) {
 		t.Fatalf("metadata file after invalid write = %q, %v; want unchanged", after, err)
 	}
 

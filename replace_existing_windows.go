@@ -7,6 +7,7 @@
 package pbo
 
 import (
+	"errors"
 	"fmt"
 	"syscall"
 	"unsafe"
@@ -45,7 +46,7 @@ func replaceExistingOutputFile(tempPath string, outPath string, backupPath strin
 		0, 0, 0,
 	)
 	if result == 0 {
-		if callErr == syscall.Errno(0) {
+		if errors.Is(callErr, syscall.Errno(0)) {
 			callErr = syscall.EINVAL
 		}
 

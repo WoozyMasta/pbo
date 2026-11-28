@@ -175,7 +175,7 @@ func svgRoot(tree *inventory.Tree, prefix string) (*inventory.PrefixNode, string
 		foldedName := strings.ToLower(name)
 
 		for _, child := range node.Children {
-			if strings.ToLower(child.Name) == foldedName {
+			if strings.EqualFold(child.Name, foldedName) {
 				found = child
 
 				break

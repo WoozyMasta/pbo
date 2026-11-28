@@ -683,7 +683,7 @@ func assignSequentialOffsets(entries []EntryInfo, dataStart int64) error {
 		return fmt.Errorf("%w: data start offset %d", ErrSizeOverflow, dataStart)
 	}
 
-	current := uint32(dataStart) //nolint:gosec // bounded by maxPBOData check above
+	current := uint32(dataStart)
 	for i := range entries {
 		entries[i].Offset = current
 
@@ -789,7 +789,7 @@ func assignStoredOffsets(entries []EntryInfo, dataStart int64, totalSize int64, 
 			return fmt.Errorf("entry %s payload out of file bounds", entries[i].Path)
 		}
 
-		entries[i].Offset = uint32(resolved) //nolint:gosec // bounded by range check above
+		entries[i].Offset = uint32(resolved)
 		prev = resolved
 	}
 
@@ -822,7 +822,7 @@ func readNullTerminatedBuffered(br *bufio.Reader, spill *[]byte, maxBytes int) (
 		chunk, err := br.ReadSlice(0)
 		consumed += len(chunk)
 
-		if err == bufio.ErrBufferFull {
+		if errors.Is(err, bufio.ErrBufferFull) {
 			if !appendBytesLimited(spill, chunk, maxBytes) {
 				return "", 0, ErrFileNameTooLong
 			}

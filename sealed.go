@@ -296,7 +296,7 @@ func validateTrailerMode(mode TrailerMode) error {
 
 // applySealedTransformInPlace transforms archive bytes in place.
 //
-//nolint:unused // Used by tests/benchmarks for direct roundtrip verification.
+
 func applySealedTransformInPlace(data []byte, sealedKeyValue *SealedKey) error {
 	key := parseSealedKey(sealedKeyValue)
 
