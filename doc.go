@@ -82,6 +82,7 @@ Pack options support matching generic and typed setters.
 [ComputeHashSet], [PackAndHash], and [PackAndHashFile]
 calculate signature hashes for supported versions and game types.
 [Reader.TrailerStatus] reports plain-archive trailer state without hashing;
+[Reader.SHA1TrailerCandidate] returns a structurally detected, unverified digest;
 [Reader.SHA1Trailer] verifies a detected candidate and returns its digest.
 
 # Resource limits

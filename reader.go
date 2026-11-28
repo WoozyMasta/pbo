@@ -267,6 +267,16 @@ func (r *Reader) SHA1Trailer() ([20]byte, bool) {
 	return r.sha1Trailer, true
 }
 
+// SHA1TrailerCandidate returns the structurally detected trailer digest without verifying it.
+// The returned value is a revision hint, not proof that the archive payload matches the digest.
+func (r *Reader) SHA1TrailerCandidate() ([20]byte, bool) {
+	if r == nil || !r.trailerCandidate {
+		return [shaSize]byte{}, false
+	}
+
+	return r.sha1Trailer, true
+}
+
 // TrailerStatus returns the known plain-archive trailer state without reading payload data.
 // Sealed archives and nil readers return TrailerStatusUnknown.
 // Call SHA1Trailer from a worker to verify a candidate without blocking the caller.

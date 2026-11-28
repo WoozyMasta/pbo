@@ -33,6 +33,20 @@ type blockingTrailerReaderAt struct {
 	once sync.Once
 }
 
+// countingReaderAt records bytes requested from its wrapped source.
+type trailerCountingReaderAt struct {
+	reader io.ReaderAt // Source queried by the PBO reader.
+	read   int64       // Total bytes returned by ReadAt calls.
+}
+
+// ReadAt forwards a random-access read and records bytes returned.
+func (reader *trailerCountingReaderAt) ReadAt(buffer []byte, offset int64) (int, error) {
+	count, err := reader.reader.ReadAt(buffer, offset)
+	reader.read += int64(count)
+
+	return count, err
+}
+
 // ReadAt pauses the first payload read while trailer verification is active.
 func (r *blockingTrailerReaderAt) ReadAt(p []byte, off int64) (int, error) {
 	if off == 0 && r.block.Load() {
@@ -203,6 +217,11 @@ func TestTrailerDetection_InvalidDigestRejectsSigning(t *testing.T) {
 		t.Fatalf("TrailerStatus()=%s, want candidate", got)
 	}
 
+	candidate, ok := r.SHA1TrailerCandidate()
+	if !ok || candidate[19] != 0x7f {
+		t.Fatalf("SHA1TrailerCandidate()=(%x, %t), want corrupted candidate", candidate, ok)
+	}
+
 	if _, ok := r.SHA1Trailer(); ok {
 		t.Fatal("SHA1Trailer() accepted an invalid digest")
 	}
@@ -213,6 +232,47 @@ func TestTrailerDetection_InvalidDigestRejectsSigning(t *testing.T) {
 
 	if _, err := computeHashSetFromReader(r, SignVersionV2, GameTypeArma); !errors.Is(err, ErrTrailerHashMismatch) {
 		t.Fatalf("computeHashSetFromReader() error=%v, want ErrTrailerHashMismatch", err)
+	}
+}
+
+// TestSHA1TrailerCandidateDoesNotReadAfterOpen verifies candidate access is in-memory only.
+func TestSHA1TrailerCandidateDoesNotReadAfterOpen(t *testing.T) {
+	t.Parallel()
+
+	path := createMinimalPBO(t)
+
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	readerAt := &trailerCountingReaderAt{reader: bytes.NewReader(data)}
+
+	reader, err := NewReaderFromReaderAt(readerAt, int64(len(data)))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	defer func() { _ = reader.Close() }()
+
+	openedBytes := readerAt.read
+	candidate, ok := reader.SHA1TrailerCandidate()
+
+	if !ok {
+		t.Fatal("SHA1TrailerCandidate() not found")
+	}
+
+	if readerAt.read != openedBytes {
+		t.Fatalf("candidate lookup read %d extra bytes", readerAt.read-openedBytes)
+	}
+
+	verified, ok := reader.SHA1Trailer()
+	if !ok || verified != candidate {
+		t.Fatalf("SHA1Trailer()=(%x, %t), want candidate %x", verified, ok, candidate)
+	}
+
+	if readerAt.read <= openedBytes {
+		t.Fatal("SHA1Trailer() did not read archive content for verification")
 	}
 }
 
