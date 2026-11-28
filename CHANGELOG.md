@@ -18,6 +18,8 @@ and this project adheres to [Semantic Versioning][].
 
 ### Added
 
+* `Reader.SHA1TrailerCandidate` and opt-in trailer digest fields in
+  `pbo/inventory.Scan`, without payload verification.
 * Directory metadata read/write APIs
   and automatic `.pbo.json` generation during full extraction.
 * `ReadMetadata` for bounded reads of selected PBO header properties.

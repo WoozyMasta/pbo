@@ -8,6 +8,7 @@ package inventory
 import (
 	"cmp"
 	"context"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -69,6 +70,10 @@ type Options struct {
 
 	// IncludeEBO inventories .ebo files through the same header-only reader as .pbo files.
 	IncludeEBO bool
+
+	// IncludeTrailerDigest parses archive tables to report a structural SHA1 trailer candidate.
+	// It does not verify the digest and does not read payload contents.
+	IncludeTrailerDigest bool
 }
 
 // Catalog contains the results of one metadata-only scan.
@@ -108,6 +113,9 @@ type Archive struct {
 
 	// Origin is the optional caller-supplied game or mod classification.
 	Origin ArchiveOrigin `json:"origin,omitempty" yaml:"origin,omitempty"`
+
+	// TrailerSHA1 is the structural trailer candidate in lowercase hexadecimal form.
+	TrailerSHA1 string `json:"trailer_sha1,omitempty" yaml:"trailer_sha1,omitempty"`
 
 	// SizeBytes is the physical archive size, including its header and any trailer.
 	SizeBytes int64 `json:"size_bytes" yaml:"size_bytes"`
@@ -368,6 +376,21 @@ func (state *scanner) readArchive(relative string, kind ArchiveKind) {
 		archive.Product = metadata.Product
 		archive.FSShadowing = metadata.FSShadowing
 		archive.Prefix = state.archivePrefix(relative, metadata.Prefix)
+	}
+
+	if state.opts.IncludeTrailerDigest && kind == KindPBO {
+		reader, err := pbo.NewReaderFromReaderAtWithOptions(
+			file,
+			info.Size(),
+			pbo.ReaderOptions{Limits: state.opts.Limits},
+		)
+		if err != nil {
+			state.report(relative, DiagnosticReadArchive, err.Error())
+		} else if digest, ok := reader.SHA1TrailerCandidate(); ok {
+			archive.TrailerSHA1 = hex.EncodeToString(digest[:])
+		}
+
+		_ = reader.Close()
 	}
 
 	state.catalog.Archives = append(state.catalog.Archives, archive)

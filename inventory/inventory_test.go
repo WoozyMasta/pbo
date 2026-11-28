@@ -6,6 +6,7 @@ package inventory_test
 
 import (
 	"context"
+	"encoding/hex"
 	"errors"
 	"io"
 	"io/fs"
@@ -192,6 +193,38 @@ func TestTreeAdd(t *testing.T) {
 	if stock.Archives[0].Source != "" ||
 		patch.Archives[0].Source != "" {
 		t.Fatal("Tree.Add modified an input catalog")
+	}
+}
+
+// TestScanTrailerDigest reports a structural candidate without verifying it.
+func TestScanTrailerDigest(t *testing.T) {
+	t.Parallel()
+
+	root := t.TempDir()
+	archivePath := filepath.Join(root, "candidate.pbo")
+	packArchive(t, archivePath, pbo.HeaderPair{Key: pbo.PropertyPrefix, Value: "sample"})
+
+	reader, err := pbo.Open(archivePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	want, ok := reader.SHA1TrailerCandidate()
+	if err := reader.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	if !ok {
+		t.Fatal("SHA1TrailerCandidate() not found")
+	}
+
+	catalog, err := inventory.Scan(t.Context(), root, inventory.Options{IncludeTrailerDigest: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if got := catalog.Archives[0].TrailerSHA1; got != hex.EncodeToString(want[:]) {
+		t.Fatalf("TrailerSHA1 = %q, want %x", got, want)
 	}
 }
 
