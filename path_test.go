@@ -9,6 +9,7 @@ import (
 	"testing"
 )
 
+// TestNormalizePath checks separator normalization and removal of redundant path segments.
 func TestNormalizePath(t *testing.T) {
 	t.Parallel()
 
@@ -36,6 +37,7 @@ func TestNormalizePath(t *testing.T) {
 	}
 }
 
+// TestNormalizePrefixHeader checks prefix header values are normalized for archive paths.
 func TestNormalizePrefixHeader(t *testing.T) {
 	t.Parallel()
 
@@ -62,6 +64,7 @@ func TestNormalizePrefixHeader(t *testing.T) {
 	}
 }
 
+// TestNormalizeArchiveEntryPath checks entry path normalization and rejection of unsafe paths.
 func TestNormalizeArchiveEntryPath(t *testing.T) {
 	t.Parallel()
 

@@ -15,6 +15,7 @@ import (
 	"testing"
 )
 
+// TestPackOptionsProperties_RoundTrip verifies properties survive packing and reading unchanged.
 func TestPackOptionsProperties_RoundTrip(t *testing.T) {
 	t.Parallel()
 
@@ -443,6 +444,7 @@ func TestPropertyKeyEqual_UsesExactASCIIComparison(t *testing.T) {
 	}
 }
 
+// TestPack_RawWhitespacePropertyKeyIsNotNormalized verifies raw property keys retain their original whitespace.
 func TestPack_RawWhitespacePropertyKeyIsNotNormalized(t *testing.T) {
 	t.Parallel()
 
@@ -489,6 +491,7 @@ func TestPack_RawWhitespacePropertyKeyIsNotNormalized(t *testing.T) {
 	}
 }
 
+// TestPackFile_RejectsInvalidWireFieldsBeforeTruncation verifies validation leaves an existing output untouched.
 func TestPackFile_RejectsInvalidWireFieldsBeforeTruncation(t *testing.T) {
 	t.Parallel()
 
@@ -567,6 +570,7 @@ func TestPackFile_RejectsInvalidWireFieldsBeforeTruncation(t *testing.T) {
 	}
 }
 
+// TestPack_RejectsInvalidPropertiesBeforeWriting verifies invalid properties fail before output bytes are written.
 func TestPack_RejectsInvalidPropertiesBeforeWriting(t *testing.T) {
 	t.Parallel()
 

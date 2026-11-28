@@ -16,6 +16,7 @@ import (
 	"testing"
 )
 
+// TestEditorCommit_AddReplaceDeleteDir verifies a commit can add, replace, and remove entries under a directory.
 func TestEditorCommit_AddReplaceDeleteDir(t *testing.T) {
 	t.Parallel()
 
@@ -111,6 +112,7 @@ func TestEditorCommit_AddReplaceDeleteDir(t *testing.T) {
 	}
 }
 
+// TestEditorCommit_ReplaceMissingPathFailsAndRestoresSource verifies a failed replacement preserves source bytes.
 func TestEditorCommit_ReplaceMissingPathFailsAndRestoresSource(t *testing.T) {
 	t.Parallel()
 
@@ -153,6 +155,7 @@ func TestEditorCommit_ReplaceMissingPathFailsAndRestoresSource(t *testing.T) {
 	}
 }
 
+// TestEditorCommit_InputOpenErrorLeavesSourceUntouched verifies input failures do not modify the archive.
 func TestEditorCommit_InputOpenErrorLeavesSourceUntouched(t *testing.T) {
 	t.Parallel()
 
@@ -213,6 +216,7 @@ func TestEditorCommit_InputOpenErrorLeavesSourceUntouched(t *testing.T) {
 	}
 }
 
+// TestEditorCommit_BackupKeepPolicies checks backup removal and rotation policies after successful commits.
 func TestEditorCommit_BackupKeepPolicies(t *testing.T) {
 	t.Parallel()
 
@@ -310,6 +314,7 @@ func TestEditorCommit_BackupKeepPolicies(t *testing.T) {
 	})
 }
 
+// TestEditorCommit_PreservesRawEntryOrderAndPackedBytes verifies untouched records retain their order and payload.
 func TestEditorCommit_PreservesRawEntryOrderAndPackedBytes(t *testing.T) {
 	t.Parallel()
 
@@ -379,6 +384,7 @@ func TestEditorCommit_PreservesRawEntryOrderAndPackedBytes(t *testing.T) {
 	}
 }
 
+// TestEditorCommit_DuplicatePathsRequireSpecificEntryAPI verifies ambiguous names require index-based editing.
 func TestEditorCommit_DuplicatePathsRequireSpecificEntryAPI(t *testing.T) {
 	t.Parallel()
 
@@ -455,6 +461,7 @@ func TestEditorCommit_DuplicatePathsRequireSpecificEntryAPI(t *testing.T) {
 	}
 }
 
+// TestEditorCommit_PreservesAndMutatesProperties verifies edits retain unknown headers and apply requested changes.
 func TestEditorCommit_PreservesAndMutatesProperties(t *testing.T) {
 	t.Parallel()
 
@@ -505,6 +512,7 @@ func TestEditorCommit_PreservesAndMutatesProperties(t *testing.T) {
 	}
 }
 
+// TestEditorCommit_ClearProperties verifies clearing properties removes all archive headers.
 func TestEditorCommit_ClearProperties(t *testing.T) {
 	t.Parallel()
 
@@ -536,6 +544,7 @@ func TestEditorCommit_ClearProperties(t *testing.T) {
 	}
 }
 
+// TestBuildEditPlan_DeleteDirRespectsPathBoundary verifies directory deletion does not match sibling prefixes.
 func TestBuildEditPlan_DeleteDirRespectsPathBoundary(t *testing.T) {
 	t.Parallel()
 
@@ -566,6 +575,7 @@ func TestBuildEditPlan_DeleteDirRespectsPathBoundary(t *testing.T) {
 	}
 }
 
+// createTestPBO packs a map of byte payloads into a fixture archive.
 func createTestPBO(path string, files map[string][]byte, opts PackOptions) error {
 	inputs := make([]Input, 0, len(files))
 	for filePath, payload := range files {
@@ -667,6 +677,7 @@ func equalHeaderPairs(left []HeaderPair, right []HeaderPair) bool {
 	return true
 }
 
+// findEntry returns the first entry whose path matches case-insensitively.
 func findEntry(entries []EntryInfo, path string) *EntryInfo {
 	for i := range entries {
 		if stringsEqualFold(entries[i].Path, path) {
@@ -677,6 +688,7 @@ func findEntry(entries []EntryInfo, path string) *EntryInfo {
 	return nil
 }
 
+// readEntryFromFile opens an archive and reads its a.txt entry.
 func readEntryFromFile(path string) ([]byte, error) {
 	r, err := Open(path)
 	if err != nil {
@@ -688,6 +700,7 @@ func readEntryFromFile(path string) ([]byte, error) {
 	return r.ReadEntry("a.txt")
 }
 
+// stringsEqualFold compares two strings using Unicode case folding.
 func stringsEqualFold(left string, right string) bool {
 	return strings.EqualFold(left, right)
 }

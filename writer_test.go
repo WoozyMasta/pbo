@@ -18,6 +18,7 @@ import (
 	"github.com/woozymasta/pathrules"
 )
 
+// TestShouldUseCompressionForInput checks compression rules and profile eligibility for each input.
 func TestShouldUseCompressionForInput(t *testing.T) {
 	t.Parallel()
 
@@ -67,6 +68,7 @@ func TestShouldUseCompressionForInput(t *testing.T) {
 	}
 }
 
+// TestCopyPayloadBounded verifies payload copying respects its configured byte limit.
 func TestCopyPayloadBounded(t *testing.T) {
 	t.Parallel()
 
@@ -113,6 +115,7 @@ func TestCopyPayloadBounded(t *testing.T) {
 	})
 }
 
+// TestShouldUseInMemoryCompressPath checks size and input capabilities for in-memory compression.
 func TestShouldUseInMemoryCompressPath(t *testing.T) {
 	t.Parallel()
 
@@ -145,6 +148,7 @@ func TestShouldUseInMemoryCompressPath(t *testing.T) {
 	}
 }
 
+// TestPack_CompressEnabledNoMatchKeepsUncompressed verifies unmatched inputs are stored without compression.
 func TestPack_CompressEnabledNoMatchKeepsUncompressed(t *testing.T) {
 	t.Parallel()
 
@@ -203,6 +207,7 @@ func TestPack_CompressEnabledNoMatchKeepsUncompressed(t *testing.T) {
 	}
 }
 
+// TestPack_RejectsDuplicateEntryPathsCaseInsensitive verifies duplicate paths differing only by case are rejected.
 func TestPack_RejectsDuplicateEntryPathsCaseInsensitive(t *testing.T) {
 	t.Parallel()
 
@@ -230,6 +235,7 @@ func TestPack_RejectsDuplicateEntryPathsCaseInsensitive(t *testing.T) {
 	}
 }
 
+// TestPack_RejectsInvalidNormalizedEntryPath verifies unsafe normalized paths fail before archive creation.
 func TestPack_RejectsInvalidNormalizedEntryPath(t *testing.T) {
 	t.Parallel()
 
@@ -257,6 +263,7 @@ func TestPack_RejectsInvalidNormalizedEntryPath(t *testing.T) {
 	}
 }
 
+// TestPack_UnknownSizeHintKeepsRaw verifies unknown-size inputs remain raw when compression cannot be selected.
 func TestPack_UnknownSizeHintKeepsRaw(t *testing.T) {
 	t.Parallel()
 
@@ -314,6 +321,7 @@ func TestPack_UnknownSizeHintKeepsRaw(t *testing.T) {
 	}
 }
 
+// TestPack_KnownSmallSizeCompresses verifies eligible known-size inputs use compression.
 func TestPack_KnownSmallSizeCompresses(t *testing.T) {
 	t.Parallel()
 
@@ -371,6 +379,7 @@ func TestPack_KnownSmallSizeCompresses(t *testing.T) {
 	}
 }
 
+// TestPack_KnownSizeOverMaxCompressSizeStaysRaw verifies oversized inputs bypass compression.
 func TestPack_KnownSizeOverMaxCompressSizeStaysRaw(t *testing.T) {
 	t.Parallel()
 
@@ -707,6 +716,7 @@ func (w *observedWriteBuffer) Write(p []byte) (int, error) {
 	return w.data.Write(p)
 }
 
+// TestPack_TelemetryAndOnEntryDone verifies packing reports progress and invokes per-entry callbacks.
 func TestPack_TelemetryAndOnEntryDone(t *testing.T) {
 	t.Parallel()
 
@@ -813,6 +823,7 @@ func TestPack_TelemetryAndOnEntryDone(t *testing.T) {
 	}
 }
 
+// TestLargeWriteBufferRoundTrip verifies large writer buffers preserve packed entry contents.
 func TestLargeWriteBufferRoundTrip(t *testing.T) {
 	t.Parallel()
 

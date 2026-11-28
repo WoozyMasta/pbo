@@ -16,6 +16,7 @@ import (
 	"testing"
 )
 
+// TestExtract_RootContainsSymlinks verifies extraction rejects a destination root containing symlinks.
 func TestExtract_RootContainsSymlinks(t *testing.T) {
 	t.Parallel()
 
@@ -120,6 +121,7 @@ func TestExtract_RootContainsSymlinks(t *testing.T) {
 	}
 }
 
+// TestExtract_RootFollowsSymlinksWithinRoot verifies in-root symlinks resolve to their intended destination.
 func TestExtract_RootFollowsSymlinksWithinRoot(t *testing.T) {
 	base := t.TempDir()
 	destination := filepath.Join(base, "destination")
@@ -161,6 +163,7 @@ func TestExtract_RootFollowsSymlinksWithinRoot(t *testing.T) {
 	}
 }
 
+// TestExtract_CaseSensitiveDirectories verifies distinct case-sensitive paths are extracted separately.
 func TestExtract_CaseSensitiveDirectories(t *testing.T) {
 	if runtime.GOOS != "linux" {
 		t.Skip("case-sensitive directory names are required")
@@ -204,6 +207,7 @@ func TestExtract_CaseSensitiveDirectories(t *testing.T) {
 	}
 }
 
+// TestExtract_TruncateMode verifies overwrite mode truncates longer existing files.
 func TestExtract_TruncateMode(t *testing.T) {
 	pboPath := createManualPBO(t, []byte("hello"))
 
@@ -238,6 +242,7 @@ func TestExtract_TruncateMode(t *testing.T) {
 	}
 }
 
+// TestExtract_RejectsWindowsDeviceNames verifies raw-name extraction rejects reserved Windows device paths.
 func TestExtract_RejectsWindowsDeviceNames(t *testing.T) {
 	if runtime.GOOS != "windows" {
 		t.Skip("Windows device-name validation")
@@ -261,6 +266,7 @@ func TestExtract_RejectsWindowsDeviceNames(t *testing.T) {
 	}
 }
 
+// TestExtractWorkerCount verifies extraction accepts configured worker counts and rejects invalid ones.
 func TestExtractWorkerCount(t *testing.T) {
 	defaultWorkers := runtime.GOMAXPROCS(0)
 	testCases := []struct {
@@ -285,6 +291,7 @@ func TestExtractWorkerCount(t *testing.T) {
 	}
 }
 
+// TestExtract_ContinueOnErrorReturnsFirstAndExtractsRemaining verifies extraction continues after an entry failure.
 func TestExtract_ContinueOnErrorReturnsFirstAndExtractsRemaining(t *testing.T) {
 	outPath := filepath.Join(t.TempDir(), "many-errors.pbo")
 	inputs := []Input{
@@ -364,6 +371,7 @@ func TestExtract_ContinueOnErrorReturnsFirstAndExtractsRemaining(t *testing.T) {
 	}
 }
 
+// TestPrepareExtractWorkItemsRejectsOutputPathCollisions verifies colliding sanitized destinations fail preflight.
 func TestPrepareExtractWorkItemsRejectsOutputPathCollisions(t *testing.T) {
 	t.Parallel()
 
@@ -410,6 +418,7 @@ func TestPrepareExtractWorkItemsRejectsOutputPathCollisions(t *testing.T) {
 	}
 }
 
+// TestExtractDuplicateRawNamesFailsBeforeWriting verifies duplicate raw paths are rejected before output changes.
 func TestExtractDuplicateRawNamesFailsBeforeWriting(t *testing.T) {
 	t.Parallel()
 

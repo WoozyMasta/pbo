@@ -16,6 +16,7 @@ import (
 	"testing"
 )
 
+// TestPackFileAndOpenWithOptions_SealedKeyRoundTrip verifies sealed archives can be packed and reopened with a key.
 func TestPackFileAndOpenWithOptions_SealedKeyRoundTrip(t *testing.T) {
 	t.Parallel()
 
@@ -141,6 +142,7 @@ func TestPackFileAndOpenWithOptions_SealedKeyRoundTrip(t *testing.T) {
 	_ = forced.Close()
 }
 
+// TestPackAndHashWithSealedKeyRoundTrip verifies signing hashes and payloads remain valid for sealed archives.
 func TestPackAndHashWithSealedKeyRoundTrip(t *testing.T) {
 	t.Parallel()
 
@@ -232,6 +234,7 @@ func TestPackAndHashWithSealedKeyRoundTrip(t *testing.T) {
 	})
 }
 
+// TestSealedTransform_LargeHeaderCrossesBlockBoundary verifies transforms handle headers spanning cipher blocks.
 func TestSealedTransform_LargeHeaderCrossesBlockBoundary(t *testing.T) {
 	t.Parallel()
 
@@ -359,6 +362,7 @@ func TestSealedTransform_LargeHeaderCrossesBlockBoundary(t *testing.T) {
 	}
 }
 
+// TestSealedTrailerDetection_NoTrailerZeroCandidate verifies a zeroed trailer region does not imply a trailer exists.
 func TestSealedTrailerDetection_NoTrailerZeroCandidate(t *testing.T) {
 	t.Parallel()
 
@@ -435,6 +439,7 @@ func TestSealedTrailerDetection_NoTrailerZeroCandidate(t *testing.T) {
 	_ = r.Close()
 }
 
+// TestSealedKey_NilIsNoop verifies a nil key leaves archive bytes unchanged.
 func TestSealedKey_NilIsNoop(t *testing.T) {
 	t.Parallel()
 
@@ -450,6 +455,7 @@ func TestSealedKey_NilIsNoop(t *testing.T) {
 	}
 }
 
+// TestSealedTransformBatched_MatchesSegmentTransformAndRoundTrips compares batched and segmented transforms.
 func TestSealedTransformBatched_MatchesSegmentTransformAndRoundTrips(t *testing.T) {
 	t.Parallel()
 
@@ -569,6 +575,7 @@ func (w testWriterAt) WriteAt(p []byte, off int64) (int, error) {
 	return copy(w.data[int(off):], p), nil
 }
 
+// TestEditorCommit_SealedKeyRoundTrip verifies editor commits preserve readable sealed archive contents.
 func TestEditorCommit_SealedKeyRoundTrip(t *testing.T) {
 	t.Parallel()
 
@@ -635,6 +642,7 @@ func TestEditorCommit_SealedKeyRoundTrip(t *testing.T) {
 	}
 }
 
+// TestSealedTransform_RandomBytesRoundTrip verifies arbitrary bytes are restored by applying the transform twice.
 func TestSealedTransform_RandomBytesRoundTrip(t *testing.T) {
 	t.Parallel()
 
@@ -703,6 +711,7 @@ func TestSealedTransform_RandomBytesRoundTrip(t *testing.T) {
 	}
 }
 
+// sealedTestKey returns a deterministic key shared by sealed archive tests.
 func sealedTestKey() SealedKey {
 	var key SealedKey
 

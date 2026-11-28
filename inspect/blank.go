@@ -10,8 +10,11 @@ import "unicode/utf8"
 type blankScanResult uint8
 
 const (
+	// blankScanUnknown means the scanner cannot classify the bounded input safely.
 	blankScanUnknown blankScanResult = iota
+	// blankScanOnly means the input contains only whitespace and comments.
 	blankScanOnly
+	// blankScanHasContent means the input contains content beyond comments or whitespace.
 	blankScanHasContent
 )
 

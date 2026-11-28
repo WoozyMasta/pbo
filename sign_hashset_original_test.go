@@ -20,13 +20,16 @@ import (
 	"testing"
 )
 
+// canonicalCorpusDir contains checked-in archives and expected signature artifacts.
 const canonicalCorpusDir = "testdata"
 
+// sha1DigestInfoPrefix identifies a SHA-1 digest in the PKCS#1 DigestInfo encoding.
 var sha1DigestInfoPrefix = []byte{
 	0x30, 0x21, 0x30, 0x09, 0x06, 0x05, 0x2b, 0x0e,
 	0x03, 0x02, 0x1a, 0x05, 0x00, 0x04, 0x14,
 }
 
+// canonicalCorpusManifest describes source and generated artifacts in the signing corpus.
 type canonicalCorpusManifest struct {
 	SourceManifest struct {
 		Path   string `json:"path"`
@@ -37,11 +40,13 @@ type canonicalCorpusManifest struct {
 	Signatures []canonicalSignatureArtifact `json:"signatures"`
 }
 
+// canonicalCorpusFile describes one source file and its expected digest.
 type canonicalCorpusFile struct {
 	Path   string `json:"path"`
 	SHA256 string `json:"sha256"`
 }
 
+// canonicalPBOArtifact describes one archive fixture used for signature compatibility checks.
 type canonicalPBOArtifact struct {
 	ID              string              `json:"id"`
 	Path            string              `json:"path"`
@@ -58,6 +63,7 @@ type canonicalPBOArtifact struct {
 	IndependentSHA1 string              `json:"independent_sha1"`
 }
 
+// canonicalSignatureArtifact stores a signature fixture and its verification metadata.
 type canonicalSignatureArtifact struct {
 	ID             string `json:"id"`
 	Path           string `json:"path"`
@@ -74,6 +80,7 @@ type canonicalSignatureArtifact struct {
 	} `json:"hashes"`
 }
 
+// canonicalSourceManifest records the source corpus files used to generate fixtures.
 type canonicalSourceManifest struct {
 	FileCount  int                   `json:"file_count"`
 	TreeSHA256 string                `json:"tree_sha256"`
@@ -97,6 +104,7 @@ type canonicalPayloadManifest struct {
 	Files           []canonicalSourceFile `json:"files"`
 }
 
+// biPublicKey contains the public-key parameters encoded in a BI signature fixture.
 type biPublicKey struct {
 	Name      string
 	Modulus   *big.Int
@@ -594,6 +602,7 @@ func parseCanonicalPublicKey(data []byte) (biPublicKey, error) {
 	return key, nil
 }
 
+// canonicalBinaryReader decodes fixed-width values from canonical fixture data.
 type canonicalBinaryReader struct {
 	data   []byte
 	offset int

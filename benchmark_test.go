@@ -16,9 +16,12 @@ import (
 )
 
 const (
-	benchDefaultEntries    = 128
+	// benchDefaultEntries is the entry count used by standard archive benchmarks.
+	benchDefaultEntries = 128
+	// benchLargeIndexEntries exceeds the small-index lookup threshold.
 	benchLargeIndexEntries = 52536
-	benchManySmallEntries  = 4096
+	// benchManySmallEntries measures extraction with many small files.
+	benchManySmallEntries = 4096
 )
 
 var (
@@ -28,6 +31,7 @@ var (
 	benchLookupSink uint32
 )
 
+// BenchmarkOpenParse measures opening and parsing an archive with a typical index.
 func BenchmarkOpenParse(b *testing.B) {
 	path := createBenchPBO(b, benchDefaultEntries)
 
@@ -44,6 +48,7 @@ func BenchmarkOpenParse(b *testing.B) {
 	}
 }
 
+// BenchmarkOpenParseLargeIndex measures opening an archive with a large index.
 func BenchmarkOpenParseLargeIndex(b *testing.B) {
 	path := createBenchLargeIndexPBO(b)
 
@@ -83,14 +88,17 @@ func BenchmarkOpenParseLargePayloadFewEntries(b *testing.B) {
 	}
 }
 
+// BenchmarkExtract measures archive extraction with raw entry names.
 func BenchmarkExtract(b *testing.B) {
 	benchmarkExtractWithSanitize(b, false)
 }
 
+// BenchmarkExtractSanitize measures extraction while sanitizing entry paths.
 func BenchmarkExtractSanitize(b *testing.B) {
 	benchmarkExtractWithSanitize(b, true)
 }
 
+// BenchmarkExtractManySmall measures parallel extraction of many small entries.
 func BenchmarkExtractManySmall(b *testing.B) {
 	path := createBenchPBO(b, benchManySmallEntries)
 
@@ -114,6 +122,7 @@ func BenchmarkExtractManySmall(b *testing.B) {
 	}
 }
 
+// BenchmarkEntriesCopyLargeIndex measures copying entries from a large index.
 func BenchmarkEntriesCopyLargeIndex(b *testing.B) {
 	path := createBenchLargeIndexPBO(b)
 
@@ -140,6 +149,7 @@ func BenchmarkEntriesCopyLargeIndex(b *testing.B) {
 	}
 }
 
+// BenchmarkLookupEntryLinearLargeIndex measures linear path lookup in a large index.
 func BenchmarkLookupEntryLinearLargeIndex(b *testing.B) {
 	path := createBenchLargeIndexPBO(b)
 
@@ -169,6 +179,7 @@ func BenchmarkLookupEntryLinearLargeIndex(b *testing.B) {
 	}
 }
 
+// BenchmarkLookupEntryIndexedLargeIndex measures indexed path lookup in a large index.
 func BenchmarkLookupEntryIndexedLargeIndex(b *testing.B) {
 	path := createBenchLargeIndexPBO(b)
 
@@ -269,6 +280,7 @@ func linearFindEntryByName(entries []EntryInfo, name string) *EntryInfo {
 	return nil
 }
 
+// BenchmarkComputeHashSetLargeIndex measures signature hash generation for a large archive.
 func BenchmarkComputeHashSetLargeIndex(b *testing.B) {
 	path := createBenchLargeIndexPBO(b)
 
@@ -281,6 +293,7 @@ func BenchmarkComputeHashSetLargeIndex(b *testing.B) {
 	}
 }
 
+// BenchmarkPackNoCompress measures packing multiple entries without compression.
 func BenchmarkPackNoCompress(b *testing.B) {
 	payload := []byte("hello world")
 	inputs := make([]Input, 20)
@@ -321,10 +334,12 @@ func BenchmarkPackNoCompress(b *testing.B) {
 	}
 }
 
+// BenchmarkPackWithCompress measures packing when all entries match compression rules.
 func BenchmarkPackWithCompress(b *testing.B) {
 	benchmarkPackWithCompressionRule(b, "*")
 }
 
+// BenchmarkPackWithCompressNoMatch measures packing when no entries match compression rules.
 func BenchmarkPackWithCompressNoMatch(b *testing.B) {
 	benchmarkPackWithCompressionRule(b, "*.paa")
 }
@@ -410,6 +425,8 @@ func BenchmarkPackWithCompressFalseLowSizeHint(b *testing.B) {
 		}
 	}
 }
+
+// BenchmarkPackAndHash measures packing an archive while computing its signature hashes.
 func BenchmarkPackAndHash(b *testing.B) {
 	data := bytes.Repeat([]byte("x"), 2000)
 	inputs := make([]Input, 10)
@@ -452,6 +469,8 @@ func BenchmarkPackAndHash(b *testing.B) {
 	}
 }
 
+// BenchmarkEditAdd measures adding one entry to an existing archive.
+//
 //nolint:dupl // Direct calls keep helper dispatch out of the measured editor operation.
 func BenchmarkEditAdd(b *testing.B) {
 	template := createBenchPBO(b, 128)
@@ -495,6 +514,8 @@ func BenchmarkEditAdd(b *testing.B) {
 	}
 }
 
+// BenchmarkEditReplace measures replacing one entry in an existing archive.
+//
 //nolint:dupl // Direct calls keep helper dispatch out of the measured editor operation.
 func BenchmarkEditReplace(b *testing.B) {
 	template := createBenchPBO(b, 128)
@@ -538,6 +559,7 @@ func BenchmarkEditReplace(b *testing.B) {
 	}
 }
 
+// BenchmarkEditDelete measures deleting entries from an existing archive.
 func BenchmarkEditDelete(b *testing.B) {
 	template := createBenchPBO(b, 128)
 	dir := b.TempDir()
@@ -660,8 +682,7 @@ func benchmarkReadEntryMemory(b *testing.B, compressed bool) {
 	}
 }
 
-// makeBenchDeleteDirState builds editor state outside the timed loop.
-
+// makeBenchDeleteDirState builds editor state for directory-deletion benchmarks outside the timed loop.
 func makeBenchDeleteDirState(numEntries int) []plannedEditEntry {
 	state := make([]plannedEditEntry, numEntries)
 	for i := range numEntries {
@@ -859,6 +880,7 @@ type seekBuffer struct {
 	pos int
 }
 
+// Write appends bytes at the current position and extends the buffer as needed.
 func (s *seekBuffer) Write(p []byte) (int, error) {
 	needed := s.pos + len(p)
 	if needed > len(s.buf) {
@@ -872,6 +894,7 @@ func (s *seekBuffer) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
+// Seek moves the current position within the in-memory benchmark buffer.
 func (s *seekBuffer) Seek(offset int64, whence int) (int64, error) {
 	var abs int64
 

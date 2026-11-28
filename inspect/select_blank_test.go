@@ -14,6 +14,8 @@ import (
 	"github.com/woozymasta/pbo/inspect"
 )
 
+// TestSelectSkipBlankOnlyKeepsContentAndUnknown verifies blank-only entries are excluded while uncertain content
+// remains.
 func TestSelectSkipBlankOnlyKeepsContentAndUnknown(t *testing.T) {
 	entries := []archiveEntry{
 		{name: "blank.c", data: bytes.Repeat([]byte{' '}, 1023)},
@@ -57,6 +59,7 @@ func TestSelectSkipBlankOnlyKeepsContentAndUnknown(t *testing.T) {
 	}
 }
 
+// TestSelectCombinedSizeBlankAndProbeKeepsCodeInPAA verifies combined filters retain source code in texture files.
 func TestSelectCombinedSizeBlankAndProbeKeepsCodeInPAA(t *testing.T) {
 	reader := openTestReader(t, []archiveEntry{
 		{name: "scripts/comments.c", data: []byte("// this file is blank\n")},
@@ -88,6 +91,7 @@ func TestSelectCombinedSizeBlankAndProbeKeepsCodeInPAA(t *testing.T) {
 	}
 }
 
+// TestSelectBlankScanHonorsMetadataFiltersBeforePayloadRead verifies metadata filters prevent irrelevant payload reads.
 func TestSelectBlankScanHonorsMetadataFiltersBeforePayloadRead(t *testing.T) {
 	readerAt, archiveSize := newCountingArchive(t, []archiveEntry{
 		{name: "keep/comment.c", data: []byte("// blank")},
@@ -124,6 +128,7 @@ func TestSelectBlankScanHonorsMetadataFiltersBeforePayloadRead(t *testing.T) {
 	}
 }
 
+// TestSelectBlankScanReadErrorAbortsSelection verifies payload read failures do not return partial selections.
 func TestSelectBlankScanReadErrorAbortsSelection(t *testing.T) {
 	readerAt, archiveSize := newCountingArchive(t, []archiveEntry{
 		{name: "comment.c", data: []byte("// blank")},
@@ -153,6 +158,7 @@ func TestSelectBlankScanReadErrorAbortsSelection(t *testing.T) {
 	}
 }
 
+// TestSelectBlankScanLimitCanBeOverridden verifies callers can set a stricter blank-scan byte limit.
 func TestSelectBlankScanLimitCanBeOverridden(t *testing.T) {
 	reader := openTestReader(t, []archiveEntry{{name: "comments.c", data: []byte("//x")}})
 

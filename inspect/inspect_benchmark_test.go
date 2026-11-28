@@ -23,6 +23,7 @@ const inspectBenchEntryCount = 52536
 // inspectBenchSink prevents benchmark results from being optimized away.
 var inspectBenchSink int
 
+// BenchmarkInspectSelectQueryAndViewLargeIndex measures filtering and viewing a large archive index.
 func BenchmarkInspectSelectQueryAndViewLargeIndex(b *testing.B) {
 	archive := buildInspectBenchArchive()
 
@@ -52,6 +53,7 @@ func BenchmarkInspectSelectQueryAndViewLargeIndex(b *testing.B) {
 	}
 }
 
+// BenchmarkInspectSkipBlankOnlyHundredThousand measures blank scanning across a large index.
 func BenchmarkInspectSkipBlankOnlyHundredThousand(b *testing.B) {
 	payload := []byte("// generated comment\n")
 	archive := buildInspectArchive(100000, payload)
@@ -84,6 +86,7 @@ func BenchmarkInspectSkipBlankOnlyHundredThousand(b *testing.B) {
 	b.ReportMetric(float64(lastStats.Selected), "selected/op")
 }
 
+// BenchmarkInspectMetadataOnlyHundredThousand measures metadata-only selection on a large index.
 func BenchmarkInspectMetadataOnlyHundredThousand(b *testing.B) {
 	archive := buildInspectArchive(100000, nil)
 
@@ -114,6 +117,7 @@ func BenchmarkInspectMetadataOnlyHundredThousand(b *testing.B) {
 	b.ReportMetric(float64(lastStats.Excluded), "excluded/op")
 }
 
+// BenchmarkInspectProbeMagicHundredThousand measures content probing on a large index.
 func BenchmarkInspectProbeMagicHundredThousand(b *testing.B) {
 	magic := append([]byte("\x89PNG\r\n\x1a\n"), make([]byte, 152)...)
 	archive := buildInspectArchive(100000, magic)
@@ -148,6 +152,7 @@ func BenchmarkInspectProbeMagicHundredThousand(b *testing.B) {
 	b.ReportMetric(float64(lastStats.Incomplete), "incomplete/op")
 }
 
+// BenchmarkInspectScanCompressedSmallHundredThousand measures bounded decompression scans on a large index.
 func BenchmarkInspectScanCompressedSmallHundredThousand(b *testing.B) {
 	decoded := []byte("// generated compressed comment\n")
 

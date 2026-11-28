@@ -207,8 +207,10 @@ func TestWriteSVGErrors(t *testing.T) {
 	}
 }
 
+// closedWriter simulates a destination that rejects all writes.
 type closedWriter struct{}
 
+// Write always reports a closed-pipe error for failure-path tests.
 func (closedWriter) Write([]byte) (int, error) {
 	return 0, io.ErrClosedPipe
 }

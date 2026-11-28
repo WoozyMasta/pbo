@@ -11,6 +11,7 @@ import (
 	"testing"
 )
 
+// TestAutoCompressionMatchesFormat checks format sniffing across supported and rejected payloads.
 func TestAutoCompressionMatchesFormat(t *testing.T) {
 	t.Parallel()
 
@@ -48,6 +49,7 @@ func TestAutoCompressionMatchesFormat(t *testing.T) {
 	}
 }
 
+// TestSelectCompressionInputReplaysSniffedPrefix verifies sniffing preserves bytes consumed from the source.
 func TestSelectCompressionInputReplaysSniffedPrefix(t *testing.T) {
 	t.Parallel()
 
@@ -75,6 +77,7 @@ func TestSelectCompressionInputReplaysSniffedPrefix(t *testing.T) {
 	}
 }
 
+// TestSelectCompressionInputExplicitRulesSkipSniffing verifies explicit rules select entries without format sniffing.
 func TestSelectCompressionInputExplicitRulesSkipSniffing(t *testing.T) {
 	t.Parallel()
 
@@ -107,6 +110,7 @@ func TestSelectCompressionInputExplicitRulesSkipSniffing(t *testing.T) {
 	}
 }
 
+// TestSelectCompressionInputExplicitRulesAllowTextureFormats verifies explicit rules can select PAA and PAC files.
 func TestSelectCompressionInputExplicitRulesAllowTextureFormats(t *testing.T) {
 	t.Parallel()
 
@@ -140,6 +144,7 @@ func TestSelectCompressionInputExplicitRulesAllowTextureFormats(t *testing.T) {
 	}
 }
 
+// TestSelectCompressionInputReplaysNonCandidate verifies skipped input remains readable from its first byte.
 func TestSelectCompressionInputReplaysNonCandidate(t *testing.T) {
 	t.Parallel()
 
@@ -167,6 +172,7 @@ func TestSelectCompressionInputReplaysNonCandidate(t *testing.T) {
 	}
 }
 
+// TestAutomaticCompressionSizeBounds verifies automatic profiles honor profile and caller size limits.
 func TestAutomaticCompressionSizeBounds(t *testing.T) {
 	t.Parallel()
 
@@ -209,6 +215,7 @@ func TestAutomaticCompressionSizeBounds(t *testing.T) {
 	}
 }
 
+// TestPackAutomaticCompressionProfile verifies eligible text is compressed and round-trips unchanged.
 func TestPackAutomaticCompressionProfile(t *testing.T) {
 	t.Parallel()
 
@@ -251,6 +258,7 @@ func TestPackAutomaticCompressionProfile(t *testing.T) {
 	}
 }
 
+// TestPackAutomaticCompressionProfileBoundsUnknownSizeODOL verifies unknown-size ODOL entries respect profile limits.
 func TestPackAutomaticCompressionProfileBoundsUnknownSizeODOL(t *testing.T) {
 	t.Parallel()
 

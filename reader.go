@@ -32,6 +32,7 @@ const (
 	defaultMaxEntries = 1 << 20
 )
 
+// defaultMaxHeaderSectionBytes bounds header and entry-name data read from an archive.
 const defaultMaxHeaderSectionBytes int64 = 16 << 20
 
 var (

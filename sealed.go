@@ -297,6 +297,7 @@ func validateTrailerMode(mode TrailerMode) error {
 // applySealedTransformInPlace transforms archive bytes in place.
 //
 
+// applySealedTransformInPlace applies the archive key transform directly to a byte slice.
 func applySealedTransformInPlace(data []byte, sealedKeyValue *SealedKey) error {
 	key := parseSealedKey(sealedKeyValue)
 

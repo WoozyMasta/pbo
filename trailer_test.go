@@ -110,6 +110,7 @@ func checkSHA1TrailerForTest(path string) ([20]byte, error) {
 	return stored, nil
 }
 
+// TestTrailerDetection_ZeroByteInNoTrailerPayload verifies zero bytes in payload do not imply a trailer.
 func TestTrailerDetection_ZeroByteInNoTrailerPayload(t *testing.T) {
 	t.Parallel()
 
@@ -179,6 +180,7 @@ func TestTrailerDetection_ZeroByteInNoTrailerPayload(t *testing.T) {
 	}
 }
 
+// TestTrailerDetection_InvalidDigestRejectsSigning verifies invalid trailer digests cannot be signed as valid.
 func TestTrailerDetection_InvalidDigestRejectsSigning(t *testing.T) {
 	t.Parallel()
 
@@ -373,6 +375,7 @@ func TestComputeSignHash1ForSigningValidatesTrailerBoundary(t *testing.T) {
 	}
 }
 
+// TestTrailerStatus_IsPollableDuringVerification verifies status can be queried while digest verification runs.
 func TestTrailerStatus_IsPollableDuringVerification(t *testing.T) {
 	t.Parallel()
 
@@ -446,6 +449,7 @@ func TestTrailerStatus_IsPollableDuringVerification(t *testing.T) {
 	}
 }
 
+// TestTrailerStatus_ClosedReaderVerificationFails verifies trailer verification reports a closed source.
 func TestTrailerStatus_ClosedReaderVerificationFails(t *testing.T) {
 	t.Parallel()
 
@@ -471,6 +475,7 @@ func TestTrailerStatus_ClosedReaderVerificationFails(t *testing.T) {
 	}
 }
 
+// TestOpen_TrailerDetectionDoesNotHashPayload verifies opening detects trailer candidates without hashing payloads.
 func TestOpen_TrailerDetectionDoesNotHashPayload(t *testing.T) {
 	t.Parallel()
 
@@ -520,6 +525,7 @@ func TestOpen_TrailerDetectionDoesNotHashPayload(t *testing.T) {
 	}
 }
 
+// TestReadHeaders_SealedDoesNotReadPayload verifies header reads do not access sealed payload bytes.
 func TestReadHeaders_SealedDoesNotReadPayload(t *testing.T) {
 	t.Parallel()
 

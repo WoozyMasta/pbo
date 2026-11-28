@@ -18,6 +18,7 @@ import (
 	"github.com/woozymasta/pbo/inspect"
 )
 
+// TestSelectMetadataFiltersPreserveRawIdentityWithoutPayloadReads verifies filtering uses index data only.
 func TestSelectMetadataFiltersPreserveRawIdentityWithoutPayloadReads(t *testing.T) {
 	readerAt, archiveSize := newCountingArchive(t, []archiveEntry{
 		{name: `Scripts\Main.C`, data: []byte("first")},
@@ -64,6 +65,7 @@ func TestSelectMetadataFiltersPreserveRawIdentityWithoutPayloadReads(t *testing.
 	}
 }
 
+// TestSelectSkipRulesKeepEmptyOriginalSizeCprsByDefault verifies default selection retains empty compressed entries.
 func TestSelectSkipRulesKeepEmptyOriginalSizeCprsByDefault(t *testing.T) {
 	reader := openTestReader(t, []archiveEntry{
 		{name: "empty.txt"},
@@ -104,6 +106,7 @@ func TestSelectSkipRulesKeepEmptyOriginalSizeCprsByDefault(t *testing.T) {
 	}
 }
 
+// TestSelectSizeBoundsAreInclusive verifies entries at either configured size boundary are selected.
 func TestSelectSizeBoundsAreInclusive(t *testing.T) {
 	reader := openTestReader(t, []archiveEntry{
 		{name: "estimated-4", originalSize: 4, data: []byte("x")},
@@ -139,6 +142,7 @@ func TestSelectSizeBoundsAreInclusive(t *testing.T) {
 	}
 }
 
+// TestSelectPrefixUsesRawNormalizedASCIIFoldedPath checks normalized ASCII-insensitive prefix matching.
 func TestSelectPrefixUsesRawNormalizedASCIIFoldedPath(t *testing.T) {
 	reader := openTestReader(t, []archiveEntry{
 		{name: `Scripts\main.c`, data: []byte("a")},
@@ -166,6 +170,7 @@ func TestSelectPrefixUsesRawNormalizedASCIIFoldedPath(t *testing.T) {
 	}
 }
 
+// TestSelectPrefixNormalizesDotSegmentsAndWhitespace verifies equivalent prefix spellings select the same paths.
 func TestSelectPrefixNormalizesDotSegmentsAndWhitespace(t *testing.T) {
 	reader := openTestReader(t, []archiveEntry{
 		{name: "./scripts/a.c", data: []byte("a")},
@@ -184,6 +189,7 @@ func TestSelectPrefixNormalizesDotSegmentsAndWhitespace(t *testing.T) {
 	}
 }
 
+// TestSelectASCIIOnlyUsesRawPathBytes verifies non-ASCII raw paths are excluded by the ASCII-only option.
 func TestSelectASCIIOnlyUsesRawPathBytes(t *testing.T) {
 	reader := openTestReader(t, []archiveEntry{
 		{name: "scripts/main.c", data: []byte("a")},
@@ -200,6 +206,7 @@ func TestSelectASCIIOnlyUsesRawPathBytes(t *testing.T) {
 	}
 }
 
+// TestViewSanitizesSelectedSetAndPreservesRawIdentity checks safe display paths leave source entries unchanged.
 func TestViewSanitizesSelectedSetAndPreservesRawIdentity(t *testing.T) {
 	reader := openTestReader(t, []archiveEntry{
 		{name: "other/skip.txt", data: []byte("x")},
@@ -251,6 +258,7 @@ func TestViewSanitizesSelectedSetAndPreservesRawIdentity(t *testing.T) {
 	}
 }
 
+// TestViewControlCharsRetainsOriginalPath checks sanitization of control and invalid UTF-8 bytes.
 func TestViewControlCharsRetainsOriginalPath(t *testing.T) {
 	invalidUTF8 := string([]byte{'b', 'a', 'd', 0xff, '.', 'c'})
 	reader := openTestReader(t, []archiveEntry{
@@ -283,6 +291,7 @@ func TestViewControlCharsRetainsOriginalPath(t *testing.T) {
 	}
 }
 
+// TestSelectDuplicateNamesKeepPhysicalIdentity verifies duplicate names remain addressable by index identity.
 func TestSelectDuplicateNamesKeepPhysicalIdentity(t *testing.T) {
 	reader := openTestReader(t, []archiveEntry{
 		{name: "duplicate.txt", data: []byte("first")},
@@ -334,6 +343,7 @@ func TestSelectDuplicateNamesKeepPhysicalIdentity(t *testing.T) {
 	}
 }
 
+// TestEmptySelectionIsSafeForExtract verifies an empty result creates no extraction destination.
 func TestEmptySelectionIsSafeForExtract(t *testing.T) {
 	reader := openTestReader(t, []archiveEntry{{name: "keep.txt", data: []byte("data")}})
 
@@ -357,6 +367,7 @@ func TestEmptySelectionIsSafeForExtract(t *testing.T) {
 	}
 }
 
+// TestSelectValidatesOptionsAndContext checks invalid inputs and canceled contexts return errors.
 func TestSelectValidatesOptionsAndContext(t *testing.T) {
 	reader := openTestReader(t, []archiveEntry{{name: "file.txt", data: []byte("x")}})
 	if _, err := inspect.Select(
@@ -401,6 +412,7 @@ func TestSelectValidatesOptionsAndContext(t *testing.T) {
 	}
 }
 
+// archiveEntry describes one fixture entry used to build inspection test archives.
 type archiveEntry struct {
 	name         string
 	mime         pbo.MimeType
@@ -427,6 +439,7 @@ type countingReaderAt struct {
 	failAt bool
 }
 
+// ReadAt records the requested range and optionally injects a payload read failure.
 func (r *countingReaderAt) ReadAt(dst []byte, offset int64) (int, error) {
 	r.calls++
 	r.readOffsets = append(r.readOffsets, offset)
@@ -451,6 +464,7 @@ func (r *countingReaderAt) readCalls() int {
 	return r.calls
 }
 
+// newCountingArchive builds an archive and wraps its bytes with a counting reader.
 func newCountingArchive(t *testing.T, entries []archiveEntry) (*countingReaderAt, int64) {
 	t.Helper()
 
@@ -459,6 +473,7 @@ func newCountingArchive(t *testing.T, entries []archiveEntry) (*countingReaderAt
 	return &countingReaderAt{reader: bytes.NewReader(data)}, int64(len(data))
 }
 
+// openTestReader builds a fixture archive and registers its reader for cleanup.
 func openTestReader(t *testing.T, entries []archiveEntry) *pbo.Reader {
 	t.Helper()
 
@@ -474,6 +489,7 @@ func openTestReader(t *testing.T, entries []archiveEntry) *pbo.Reader {
 	return reader
 }
 
+// buildArchive serializes fixture entries into a minimal PBO byte slice.
 func buildArchive(t *testing.T, entries []archiveEntry) []byte {
 	t.Helper()
 

@@ -15,6 +15,7 @@ import (
 	"unicode/utf8"
 )
 
+// TestSanitizePathSegment checks reserved names, invalid characters, and safe path segments.
 func TestSanitizePathSegment(t *testing.T) {
 	t.Parallel()
 
@@ -98,6 +99,7 @@ func TestSanitizePathPreservesNumericVersionComponents(t *testing.T) {
 	}
 }
 
+// TestIsReservedDeviceName checks Windows device names with extensions and case variations.
 func TestIsReservedDeviceName(t *testing.T) {
 	t.Parallel()
 
@@ -122,6 +124,7 @@ func TestIsReservedDeviceName(t *testing.T) {
 	}
 }
 
+// TestSanitizeEntryInfoPathsCollision verifies colliding display paths receive unique suffixes.
 func TestSanitizeEntryInfoPathsCollision(t *testing.T) {
 	t.Parallel()
 
@@ -144,6 +147,7 @@ func TestSanitizeEntryInfoPathsCollision(t *testing.T) {
 	}
 }
 
+// TestSanitizeEntryInfoPathsCollisionAfterSuffix verifies generated suffixes avoid existing path names.
 func TestSanitizeEntryInfoPathsCollisionAfterSuffix(t *testing.T) {
 	t.Parallel()
 
@@ -166,6 +170,7 @@ func TestSanitizeEntryInfoPathsCollisionAfterSuffix(t *testing.T) {
 	}
 }
 
+// TestSanitizePath_LongUnicodeSegmentKeepsRuneBoundary verifies truncation never splits a UTF-8 rune.
 func TestSanitizePath_LongUnicodeSegmentKeepsRuneBoundary(t *testing.T) {
 	t.Parallel()
 
@@ -189,6 +194,7 @@ func TestSanitizePath_LongUnicodeSegmentKeepsRuneBoundary(t *testing.T) {
 	}
 }
 
+// TestSanitizePath_InvalidUTF8IsDeterministic verifies repeated sanitization handles invalid UTF-8 consistently.
 func TestSanitizePath_InvalidUTF8IsDeterministic(t *testing.T) {
 	t.Parallel()
 
@@ -209,6 +215,7 @@ func TestSanitizePath_InvalidUTF8IsDeterministic(t *testing.T) {
 	}
 }
 
+// TestSanitizeEntryInfoPaths_MangledPaths verifies unsafe and malformed archive paths receive safe display paths.
 func TestSanitizeEntryInfoPaths_MangledPaths(t *testing.T) {
 	t.Parallel()
 
@@ -236,6 +243,7 @@ func TestSanitizeEntryInfoPaths_MangledPaths(t *testing.T) {
 	}
 }
 
+// TestExtractSanitizeNames verifies extraction sanitizes unsafe archive entry names.
 func TestExtractSanitizeNames(t *testing.T) {
 	t.Parallel()
 
@@ -278,6 +286,7 @@ func TestExtractSanitizeNames(t *testing.T) {
 	}
 }
 
+// TestExtractDefaultSanitizeNames verifies extraction uses safe names when no raw-name option is set.
 func TestExtractDefaultSanitizeNames(t *testing.T) {
 	t.Parallel()
 
@@ -318,6 +327,7 @@ func TestExtractDefaultSanitizeNames(t *testing.T) {
 	}
 }
 
+// TestExtractOptionsRawNamesFlag verifies the option preserves original entry names when requested.
 func TestExtractOptionsRawNamesFlag(t *testing.T) {
 	t.Parallel()
 
@@ -332,6 +342,7 @@ func TestExtractOptionsRawNamesFlag(t *testing.T) {
 	}
 }
 
+// manualEntry describes a raw entry used to construct malformed-path fixtures.
 type manualEntry struct {
 	data []byte
 	name string

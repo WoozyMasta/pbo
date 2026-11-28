@@ -14,6 +14,7 @@ import (
 	"testing"
 )
 
+// TestPack_ResetsTruncatableOutput verifies packing truncates prior contents of a seekable output.
 func TestPack_ResetsTruncatableOutput(t *testing.T) {
 	t.Parallel()
 
@@ -46,6 +47,7 @@ func TestPack_ResetsTruncatableOutput(t *testing.T) {
 	}
 }
 
+// TestPack_RequiresEmptyNonTruncatableOutputAtOffsetZero verifies unsupported outputs must begin empty at offset zero.
 func TestPack_RequiresEmptyNonTruncatableOutputAtOffsetZero(t *testing.T) {
 	t.Parallel()
 
@@ -95,6 +97,7 @@ func TestPack_RequiresEmptyNonTruncatableOutputAtOffsetZero(t *testing.T) {
 	})
 }
 
+// TestPackAndHash_ResetsTruncatableOutput verifies pack-and-hash resets a reusable seekable output.
 func TestPackAndHash_ResetsTruncatableOutput(t *testing.T) {
 	t.Parallel()
 
@@ -117,6 +120,7 @@ func TestPackAndHash_ResetsTruncatableOutput(t *testing.T) {
 	}
 }
 
+// TestFilePack_FailuresPreserveExistingTarget verifies failed file packing leaves the existing target unchanged.
 func TestFilePack_FailuresPreserveExistingTarget(t *testing.T) {
 	t.Parallel()
 
@@ -215,6 +219,7 @@ func TestFilePack_FailuresPreserveExistingTarget(t *testing.T) {
 	}
 }
 
+// TestFilePack_ReplacesExistingTargetWithVerifiedArchive verifies successful packing atomically replaces the target.
 func TestFilePack_ReplacesExistingTargetWithVerifiedArchive(t *testing.T) {
 	t.Parallel()
 
@@ -292,6 +297,7 @@ func TestFilePack_ReplacesExistingTargetWithVerifiedArchive(t *testing.T) {
 	}
 }
 
+// TestReplaceOutputFileWithBackup_FailurePreservesFiles verifies replacement failures retain source and backup files.
 func TestReplaceOutputFileWithBackup_FailurePreservesFiles(t *testing.T) {
 	t.Parallel()
 

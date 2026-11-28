@@ -17,6 +17,7 @@ import (
 	"testing"
 )
 
+// TestOpen_InvalidHeader verifies malformed header bytes are rejected.
 func TestOpen_InvalidHeader(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "bad.pbo")
@@ -35,6 +36,7 @@ func TestOpen_InvalidHeader(t *testing.T) {
 	}
 }
 
+// TestReaderLimits_EntryNameLength verifies configured entry-name limits are enforced.
 func TestReaderLimits_EntryNameLength(t *testing.T) {
 	name := bytes.Repeat([]byte("n"), maxNameLen+1)
 	raw := makeReaderLimitFixture(nil, [][]byte{name})
@@ -58,6 +60,7 @@ func TestReaderLimits_EntryNameLength(t *testing.T) {
 	}
 }
 
+// TestReaderLimits_LargeUnterminatedEntryNameStopsEarly verifies oversized names stop parsing before unbounded reads.
 func TestReaderLimits_LargeUnterminatedEntryNameStopsEarly(t *testing.T) {
 	const sourceSize = int64(8 << 20)
 
@@ -92,6 +95,7 @@ func TestReaderLimits_LargeUnterminatedEntryNameStopsEarly(t *testing.T) {
 	}
 }
 
+// TestReaderLimits_HeaderFieldsRespectDeclaredSize verifies header parsing stays within its declared byte limit.
 func TestReaderLimits_HeaderFieldsRespectDeclaredSize(t *testing.T) {
 	tests := []struct {
 		name         string
@@ -133,6 +137,7 @@ func TestReaderLimits_HeaderFieldsRespectDeclaredSize(t *testing.T) {
 	}
 }
 
+// TestReaderLimits_HeaderAndEntryCount verifies header and entry count limits are enforced.
 func TestReaderLimits_HeaderAndEntryCount(t *testing.T) {
 	entries := [][]byte{[]byte("a.txt"), []byte("b.txt")}
 	raw := makeReaderLimitFixture([]HeaderPair{
@@ -176,6 +181,7 @@ func TestReaderLimits_HeaderAndEntryCount(t *testing.T) {
 	}
 }
 
+// TestReader_PreservesRawControlAndInvalidUTF8EntryName verifies parsing retains original path bytes.
 func TestReader_PreservesRawControlAndInvalidUTF8EntryName(t *testing.T) {
 	name := []byte{0xff, 0x01, 'x'}
 	raw := makeReaderLimitFixture(nil, [][]byte{name})
@@ -260,6 +266,7 @@ func (r *syntheticReaderAt) ReadAt(p []byte, offset int64) (int, error) {
 	return n, nil
 }
 
+// TestOpen_EmptyFile verifies an empty file is rejected as an invalid archive.
 func TestOpen_EmptyFile(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "empty.pbo")
@@ -274,6 +281,7 @@ func TestOpen_EmptyFile(t *testing.T) {
 	}
 }
 
+// TestOpenWithOptions_StoredOffsetCompatReadsGappedPayload verifies compatibility mode resolves gapped offsets.
 func TestOpenWithOptions_StoredOffsetCompatReadsGappedPayload(t *testing.T) {
 	t.Parallel()
 
@@ -350,6 +358,7 @@ func TestOpenWithOptions_StoredOffsetCompatReadsGappedPayload(t *testing.T) {
 	}
 }
 
+// TestOpenWithOptions_StoredOffsetStrictRejectsMalformed verifies strict mode rejects malformed stored offsets.
 func TestOpenWithOptions_StoredOffsetStrictRejectsMalformed(t *testing.T) {
 	t.Parallel()
 
@@ -377,6 +386,7 @@ func TestOpenWithOptions_StoredOffsetStrictRejectsMalformed(t *testing.T) {
 	}
 }
 
+// TestResolveEntryOffsetsStoredModesDoNotMixOffsetInterpretations verifies stored offset modes remain independent.
 func TestResolveEntryOffsetsStoredModesDoNotMixOffsetInterpretations(t *testing.T) {
 	t.Parallel()
 
@@ -403,6 +413,7 @@ func TestResolveEntryOffsetsStoredModesDoNotMixOffsetInterpretations(t *testing.
 	}
 }
 
+// TestOpen_PreservesRawIndexAndPayload verifies parsing retains raw index records and packed payload bytes.
 func TestOpen_PreservesRawIndexAndPayload(t *testing.T) {
 	t.Parallel()
 
@@ -438,6 +449,7 @@ func TestOpen_PreservesRawIndexAndPayload(t *testing.T) {
 	}
 }
 
+// TestReadHeaders_DoesNotRequireValidEntryTable verifies headers can be read without parsing entry records.
 func TestReadHeaders_DoesNotRequireValidEntryTable(t *testing.T) {
 	t.Parallel()
 
@@ -468,6 +480,7 @@ func TestReadHeaders_DoesNotRequireValidEntryTable(t *testing.T) {
 	}
 }
 
+// TestListEntries_MatchesOpenEntries verifies standalone listing returns the same records as Open.
 func TestListEntries_MatchesOpenEntries(t *testing.T) {
 	t.Parallel()
 
@@ -537,6 +550,7 @@ func TestListEntries_MatchesOpenEntries(t *testing.T) {
 	}
 }
 
+// TestReadEntry_NotFound verifies unknown entry paths return the not-found error.
 func TestReadEntry_NotFound(t *testing.T) {
 	pboPath := createManualPBO(t, []byte("hello"))
 
@@ -557,6 +571,7 @@ func TestReadEntry_NotFound(t *testing.T) {
 	}
 }
 
+// TestPackRoundTrip verifies packed entries can be reopened and read unchanged.
 func TestPackRoundTrip(t *testing.T) {
 	dir := t.TempDir()
 	outPath := filepath.Join(dir, "out.pbo")
@@ -641,6 +656,7 @@ func TestPackRoundTrip(t *testing.T) {
 	}
 }
 
+// TestReadEntry_NormalizedPathSeparators verifies lookup accepts either path separator style.
 func TestReadEntry_NormalizedPathSeparators(t *testing.T) {
 	dir := t.TempDir()
 	outPath := filepath.Join(dir, "out.pbo")
@@ -685,6 +701,7 @@ func TestReadEntry_NormalizedPathSeparators(t *testing.T) {
 	}
 }
 
+// TestPack_NormalizesPrefixHeaderValue verifies prefix header paths use archive separator conventions.
 func TestPack_NormalizesPrefixHeaderValue(t *testing.T) {
 	dir := t.TempDir()
 	outPath := filepath.Join(dir, "out.pbo")
@@ -749,6 +766,7 @@ func TestPack_NormalizesPrefixHeaderValue(t *testing.T) {
 	}
 }
 
+// TestExtractRoundTrip verifies packed files can be extracted with their original contents.
 func TestExtractRoundTrip(t *testing.T) {
 	pboPath := createManualPBO(t, []byte("hello"))
 
@@ -774,6 +792,7 @@ func TestExtractRoundTrip(t *testing.T) {
 	}
 }
 
+// TestExtract_DefaultModeRewritesExistingFiles verifies default extraction overwrites existing file contents.
 func TestExtract_DefaultModeRewritesExistingFiles(t *testing.T) {
 	t.Parallel()
 
@@ -822,6 +841,7 @@ func TestExtract_DefaultModeRewritesExistingFiles(t *testing.T) {
 	}
 }
 
+// TestExtract_DefaultFailFastStopsAfterFirstError verifies default extraction stops after its first failure.
 func TestExtract_DefaultFailFastStopsAfterFirstError(t *testing.T) {
 	t.Parallel()
 
@@ -874,6 +894,7 @@ func TestExtract_DefaultFailFastStopsAfterFirstError(t *testing.T) {
 	}
 }
 
+// TestExtract_OverwriteSmart_TruncatesOnlyWhenNeeded verifies smart overwrite preserves exact output length.
 func TestExtract_OverwriteSmart_TruncatesOnlyWhenNeeded(t *testing.T) {
 	t.Parallel()
 
@@ -936,6 +957,7 @@ func TestExtract_OverwriteSmart_TruncatesOnlyWhenNeeded(t *testing.T) {
 	}
 }
 
+// TestExtract_RejectsUnsafeEntryPaths verifies unsafe archive paths cannot escape the destination root.
 func TestExtract_RejectsUnsafeEntryPaths(t *testing.T) {
 	t.Parallel()
 
@@ -980,6 +1002,7 @@ func TestExtract_RejectsUnsafeEntryPaths(t *testing.T) {
 	}
 }
 
+// TestExtract_SanitizesUnsafeEntryPaths verifies unsafe archive names are mapped to safe output paths.
 func TestExtract_SanitizesUnsafeEntryPaths(t *testing.T) {
 	t.Parallel()
 
@@ -1026,6 +1049,7 @@ func TestExtract_SanitizesUnsafeEntryPaths(t *testing.T) {
 	}
 }
 
+// TestReadEntry_CompressedCorruptedPayload verifies malformed compressed data returns a decoding error.
 func TestReadEntry_CompressedCorruptedPayload(t *testing.T) {
 	t.Parallel()
 
@@ -1120,6 +1144,7 @@ func TestReadEntry_CompressedCorruptedPayload(t *testing.T) {
 	}
 }
 
+// TestCheckSHA1Trailer verifies SHA-1 trailer detection and digest checking.
 func TestCheckSHA1Trailer(t *testing.T) {
 	pboPath := createMinimalPBO(t)
 
@@ -1154,6 +1179,7 @@ func TestCheckSHA1Trailer(t *testing.T) {
 	}
 }
 
+// TestPack_EmptyInputs verifies packing an empty input list creates a readable empty archive.
 func TestPack_EmptyInputs(t *testing.T) {
 	dir := t.TempDir()
 	outPath := filepath.Join(dir, "out.pbo")
@@ -1175,6 +1201,7 @@ func TestPack_EmptyInputs(t *testing.T) {
 	}
 }
 
+// TestPack_WritesZeroEntryOffsets verifies empty entries receive valid zero-length offsets.
 func TestPack_WritesZeroEntryOffsets(t *testing.T) {
 	t.Parallel()
 
@@ -1270,6 +1297,7 @@ func TestPack_WritesZeroEntryOffsets(t *testing.T) {
 	}
 }
 
+// createMinimalPBO writes a minimal archive fixture with one readable entry.
 func createMinimalPBO(t *testing.T) string {
 	t.Helper()
 

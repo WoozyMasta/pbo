@@ -16,6 +16,7 @@ import (
 	"github.com/woozymasta/pathrules"
 )
 
+// TestCompressMatcherMatch checks extension, directory, anchored, and unmatched compression rules.
 func TestCompressMatcherMatch(t *testing.T) {
 	t.Parallel()
 
@@ -55,6 +56,7 @@ func TestCompressMatcherMatch(t *testing.T) {
 	}
 }
 
+// TestShouldCompressPolicy verifies compression requires an enabled rule and an allowed size.
 func TestShouldCompressPolicy(t *testing.T) {
 	t.Parallel()
 
@@ -88,6 +90,7 @@ func TestShouldCompressPolicy(t *testing.T) {
 	}
 }
 
+// TestCompressMatcherIncludeExcludeRules verifies later include and exclude rules override earlier matches.
 func TestCompressMatcherIncludeExcludeRules(t *testing.T) {
 	t.Parallel()
 
@@ -116,6 +119,7 @@ func TestCompressMatcherIncludeExcludeRules(t *testing.T) {
 	}
 }
 
+// TestCompressMatcherInvalidRule verifies unsupported rule actions return ErrInvalidCompressPattern.
 func TestCompressMatcherInvalidRule(t *testing.T) {
 	t.Parallel()
 
@@ -132,6 +136,7 @@ func TestCompressMatcherInvalidRule(t *testing.T) {
 	}
 }
 
+// TestCompressLZSSStreamMatchesSlice verifies streaming compression matches the slice encoder output.
 func TestCompressLZSSStreamMatchesSlice(t *testing.T) {
 	t.Parallel()
 
@@ -182,6 +187,7 @@ func TestCompressLZSSStreamMatchesSlice(t *testing.T) {
 	}
 }
 
+// TestPack_CompressUnknownSizeHintBranch verifies unknown-size inputs follow the compression policy.
 func TestPack_CompressUnknownSizeHintBranch(t *testing.T) {
 	t.Parallel()
 

@@ -13,6 +13,7 @@ import (
 	"testing"
 )
 
+// FuzzNewReaderFromReaderAt checks that arbitrary archive bytes do not crash reader construction.
 func FuzzNewReaderFromReaderAt(f *testing.F) {
 	seed := buildFuzzSeedPBO(f)
 	f.Add(seed)
@@ -36,6 +37,7 @@ func FuzzNewReaderFromReaderAt(f *testing.F) {
 	})
 }
 
+// FuzzOpenEntry checks entry readers against arbitrary archive input and entry names.
 func FuzzOpenEntry(f *testing.F) {
 	seed := buildFuzzSeedPBO(f)
 	f.Add(seed)
@@ -64,6 +66,7 @@ func FuzzOpenEntry(f *testing.F) {
 	})
 }
 
+// FuzzExtract checks extraction handles arbitrary archive bytes without panicking.
 func FuzzExtract(f *testing.F) {
 	seed := buildFuzzSeedPBO(f)
 	f.Add(seed)

@@ -14,6 +14,7 @@ import (
 	"testing"
 )
 
+// TestReadEntry_MatchesStreamingForRawCompressedAndEmpty compares memory and streaming reads across entry types.
 func TestReadEntry_MatchesStreamingForRawCompressedAndEmpty(t *testing.T) {
 	t.Parallel()
 
@@ -96,6 +97,7 @@ func TestReadEntry_MatchesStreamingForRawCompressedAndEmpty(t *testing.T) {
 	}
 }
 
+// TestCheckedUint32ToInt verifies conversion succeeds in range and rejects values that overflow int.
 func TestCheckedUint32ToInt(t *testing.T) {
 	t.Parallel()
 

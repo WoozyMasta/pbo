@@ -15,6 +15,7 @@ import (
 	"testing"
 )
 
+// TestPackAndHash_ReturnsPreTrailerHashes verifies reported digests exclude the appended signing trailer.
 func TestPackAndHash_ReturnsPreTrailerHashes(t *testing.T) {
 	t.Parallel()
 
@@ -97,6 +98,7 @@ func TestPackAndHash_ReturnsPreTrailerHashes(t *testing.T) {
 	}
 }
 
+// TestPackAndHashFile_MatchesComputeHashSet compares streaming pack hashes with hashes computed from the file.
 func TestPackAndHashFile_MatchesComputeHashSet(t *testing.T) {
 	t.Parallel()
 
@@ -240,11 +242,13 @@ func TestPackAndHash_RequiresReaderAt(t *testing.T) {
 	}
 }
 
+// memWriteSeeker provides an in-memory output for pack and hash tests.
 type memWriteSeeker struct {
 	buf []byte
 	off int64
 }
 
+// Write appends bytes at the current position and extends the buffer when needed.
 func (m *memWriteSeeker) Write(p []byte) (int, error) {
 	if m.off < 0 {
 		return 0, ErrSizeOverflow
@@ -265,6 +269,7 @@ func (m *memWriteSeeker) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
+// Seek changes the current position in the in-memory output.
 func (m *memWriteSeeker) Seek(offset int64, whence int) (int64, error) {
 	var next int64
 

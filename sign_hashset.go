@@ -13,6 +13,7 @@ import (
 	"strings"
 )
 
+// signHashCopyBufferSize is the reusable buffer size for streaming signature hashes.
 const signHashCopyBufferSize = 32 * 1024
 
 // ComputeHashSet calculates hash1/hash2/hash3 for a PBO.

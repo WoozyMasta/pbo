@@ -19,6 +19,7 @@ import (
 	"testing"
 )
 
+// TestComputeHashSet_FileHashUsesPackedBytes verifies the file digest covers the stored payload bytes.
 func TestComputeHashSet_FileHashUsesPackedBytes(t *testing.T) {
 	t.Parallel()
 
@@ -70,6 +71,7 @@ func TestComputeHashSet_FileHashUsesPackedBytes(t *testing.T) {
 	}
 }
 
+// TestComputeHashSet_FileHashUsesStoredEntryOrder verifies entry order affects the signed archive digest.
 func TestComputeHashSet_FileHashUsesStoredEntryOrder(t *testing.T) {
 	t.Parallel()
 
@@ -144,6 +146,7 @@ func TestComputeHashSet_FileHashUsesStoredEntryOrder(t *testing.T) {
 	}
 }
 
+// TestComputeSignNameHash_DeduplicatesNormalizedNames verifies normalized duplicate names contribute once.
 func TestComputeSignNameHash_DeduplicatesNormalizedNames(t *testing.T) {
 	t.Parallel()
 
@@ -176,6 +179,7 @@ func TestComputeSignNameHash_DeduplicatesNormalizedNames(t *testing.T) {
 	}
 }
 
+// TestComputeSignNameHash_UsesASCIILowercase verifies name hashing folds ASCII without altering other bytes.
 func TestComputeSignNameHash_UsesASCIILowercase(t *testing.T) {
 	t.Parallel()
 

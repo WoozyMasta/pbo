@@ -15,6 +15,8 @@ import (
 	"github.com/woozymasta/pbo/inspect"
 )
 
+// TestSelectContentProbePreservesContentEvidenceAndText verifies probing records evidence without discarding text
+// matches.
 func TestSelectContentProbePreservesContentEvidenceAndText(t *testing.T) {
 	textPayload := []byte("class Hidden { string value = \"ok\"; }\n")
 	reader := openTestReader(t, []archiveEntry{
@@ -69,6 +71,7 @@ func TestSelectContentProbePreservesContentEvidenceAndText(t *testing.T) {
 	}
 }
 
+// TestSelectBinaryPoliciesRequireCompleteEvidence verifies binary selection requires a complete probe result.
 func TestSelectBinaryPoliciesRequireCompleteEvidence(t *testing.T) {
 	completeUnknown := bytes.Repeat([]byte{'A'}, 160)
 	completeUnknown[0] = 0
@@ -117,6 +120,7 @@ func TestSelectBinaryPoliciesRequireCompleteEvidence(t *testing.T) {
 	}
 }
 
+// TestSelectContentProbeRespectsPerEntryBoundAndReadErrors checks bounded reads and propagated payload errors.
 func TestSelectContentProbeRespectsPerEntryBoundAndReadErrors(t *testing.T) {
 	readerAt, archiveSize := newCountingArchive(t, []archiveEntry{
 		{name: "renamed.bin", data: []byte("ODOL plus trailing bytes")},
@@ -180,6 +184,7 @@ func TestSelectContentProbeRespectsPerEntryBoundAndReadErrors(t *testing.T) {
 	}
 }
 
+// TestSelectValidatesBinaryPolicyOptions rejects incompatible or invalid content-probe settings.
 func TestSelectValidatesBinaryPolicyOptions(t *testing.T) {
 	reader := openTestReader(t, []archiveEntry{{name: "data.bin", data: []byte("x")}})
 	for _, opts := range []inspect.Options{

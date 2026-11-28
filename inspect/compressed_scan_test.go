@@ -16,6 +16,7 @@ import (
 	"github.com/woozymasta/pbo/inspect"
 )
 
+// TestSelectScanCompressedSmallUsesDecodedBytesForBothScans verifies both scanners inspect decompressed entry data.
 func TestSelectScanCompressedSmallUsesDecodedBytesForBothScans(t *testing.T) {
 	comment := []byte("// compressed comment\n")
 	commentPacked := compressFixture(t, comment)
@@ -62,6 +63,7 @@ func TestSelectScanCompressedSmallUsesDecodedBytesForBothScans(t *testing.T) {
 	}
 }
 
+// TestSelectScanCompressedSmallAllowsRaisedPerEntryLimits verifies caller limits can raise the default scan bound.
 func TestSelectScanCompressedSmallAllowsRaisedPerEntryLimits(t *testing.T) {
 	comment := bytes.Repeat([]byte("/* filler */\n"), 160)
 	commentPacked := compressFixture(t, comment)
@@ -113,6 +115,7 @@ func TestSelectScanCompressedSmallAllowsRaisedPerEntryLimits(t *testing.T) {
 	}
 }
 
+// TestSelectScanCompressedSmallHandlesZeroOutputAndDecodeFailure checks empty output and malformed compressed data.
 func TestSelectScanCompressedSmallHandlesZeroOutputAndDecodeFailure(t *testing.T) {
 	validEmpty := []byte{0, 0, 0, 0}
 	badChecksum := compressFixture(t, []byte("decoded payload"))
@@ -176,6 +179,7 @@ func TestSelectScanCompressedSmallHandlesZeroOutputAndDecodeFailure(t *testing.T
 	}
 }
 
+// TestSelectScanCompressedSmallHonorsBothBudgets verifies per-entry and aggregate decoded-byte limits.
 func TestSelectScanCompressedSmallHonorsBothBudgets(t *testing.T) {
 	decoded := bytes.Repeat([]byte{'x'}, 1024)
 	packed := compressFixture(t, decoded)
@@ -229,6 +233,7 @@ func TestSelectScanCompressedSmallHonorsBothBudgets(t *testing.T) {
 	}
 }
 
+// TestSelectScanCompressedSmallReportsTrailingDataAndHeuristicCompression checks diagnostics for both conditions.
 func TestSelectScanCompressedSmallReportsTrailingDataAndHeuristicCompression(t *testing.T) {
 	payload := []byte("MLOD")
 	packed := compressFixture(t, payload)
@@ -277,6 +282,7 @@ func TestSelectScanCompressedSmallReportsTrailingDataAndHeuristicCompression(t *
 	}
 }
 
+// TestSelectScanCompressedSmallAppliesContentTypeFiltersToDecodedBytes verifies filters use decompressed content.
 func TestSelectScanCompressedSmallAppliesContentTypeFiltersToDecodedBytes(t *testing.T) {
 	image := append([]byte("\x89PNG\r\n\x1a\n"), make([]byte, 152)...)
 	reader := openTestReader(t, []archiveEntry{{
@@ -304,6 +310,7 @@ func TestSelectScanCompressedSmallAppliesContentTypeFiltersToDecodedBytes(t *tes
 	}
 }
 
+// TestSelectScanCompressedSmallSkipsByDefaultAndAbortsReadErrors checks default skipping and read-error handling.
 func TestSelectScanCompressedSmallSkipsByDefaultAndAbortsReadErrors(t *testing.T) {
 	packed := compressFixture(t, []byte("small payload"))
 	readerAt, archiveSize := newCountingArchive(t, []archiveEntry{{
@@ -364,6 +371,7 @@ func TestSelectScanCompressedSmallSkipsByDefaultAndAbortsReadErrors(t *testing.T
 	}
 }
 
+// compressFixture creates a compressed payload for inspection tests.
 func compressFixture(t *testing.T, input []byte) []byte {
 	t.Helper()
 

@@ -9,6 +9,7 @@ import (
 	"testing"
 )
 
+// TestScanBlankOnly checks classification of comments, whitespace, code, and uncertain byte sequences.
 func TestScanBlankOnly(t *testing.T) {
 	t.Parallel()
 
@@ -51,6 +52,7 @@ func TestScanBlankOnly(t *testing.T) {
 	}
 }
 
+// FuzzScanBlankOnly checks scanner determinism and result bounds for arbitrary input.
 func FuzzScanBlankOnly(f *testing.F) {
 	for _, seed := range [][]byte{
 		nil,

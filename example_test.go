@@ -16,6 +16,7 @@ import (
 	"github.com/woozymasta/pbo/inspect"
 )
 
+// exampleInput creates a repeatable archive input from text content.
 func exampleInput(path, content string) pbo.Input {
 	return pbo.Input{
 		Path: path,
@@ -25,6 +26,7 @@ func exampleInput(path, content string) pbo.Input {
 	}
 }
 
+// exampleArchive creates a temporary archive shared by the public API examples.
 func exampleArchive() (string, func(), error) {
 	dir, err := os.MkdirTemp("", "pbo-example-")
 	if err != nil {
@@ -50,6 +52,7 @@ func exampleArchive() (string, func(), error) {
 	return path, cleanup, nil
 }
 
+// ExampleOpen demonstrates reading one entry from an archive.
 func ExampleOpen() {
 	path, cleanup, err := exampleArchive()
 	if err != nil {
@@ -81,6 +84,7 @@ func ExampleOpen() {
 	// hello
 }
 
+// ExampleListEntries demonstrates reading archive headers and listing entries.
 func ExampleListEntries() {
 	path, cleanup, err := exampleArchive()
 	if err != nil {
@@ -121,6 +125,7 @@ func ExampleListEntries() {
 	// scripts\main.c
 }
 
+// ExampleSelect demonstrates filtering entries and presenting filesystem-safe paths.
 func ExampleSelect() {
 	path, cleanup, err := exampleArchive()
 	if err != nil {
@@ -181,6 +186,7 @@ func ExampleSelect() {
 	// payload
 }
 
+// ExampleSelection_Entries_emptySafeForExtract shows that extracting an empty selection is safe.
 func ExampleSelection_Entries_emptySafeForExtract() {
 	path, cleanup, err := exampleArchive()
 	if err != nil {
@@ -233,6 +239,7 @@ func ExampleSelection_Entries_emptySafeForExtract() {
 	// nil=false count=0
 }
 
+// ExampleReader_TrailerStatus demonstrates querying the archive trailer status.
 func ExampleReader_TrailerStatus() {
 	path, cleanup, err := exampleArchive()
 	if err != nil {
@@ -257,6 +264,7 @@ func ExampleReader_TrailerStatus() {
 	// candidate
 }
 
+// ExampleReader_Extract demonstrates extracting archive entries to a directory.
 func ExampleReader_Extract() {
 	path, cleanup, err := exampleArchive()
 	if err != nil {
@@ -303,6 +311,7 @@ func ExampleReader_Extract() {
 	// hello
 }
 
+// ExamplePackFile demonstrates writing an archive from in-memory inputs.
 func ExamplePackFile() {
 	dir, err := os.MkdirTemp("", "pbo-pack-example-")
 	if err != nil {
@@ -330,6 +339,7 @@ func ExamplePackFile() {
 	// 1
 }
 
+// ExampleOpenEditor demonstrates replacing an entry and committing the archive edit.
 func ExampleOpenEditor() {
 	path, cleanup, err := exampleArchive()
 	if err != nil {
