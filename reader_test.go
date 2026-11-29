@@ -199,6 +199,8 @@ func TestReader_PreservesRawControlAndInvalidUTF8EntryName(t *testing.T) {
 }
 
 // makeReaderLimitFixture encodes a small raw PBO index for parser limit tests.
+//
+//nolint:makezero // A zeroed fixed-size PBO header must precede the appended index sections.
 func makeReaderLimitFixture(headers []HeaderPair, entryNames [][]byte) []byte {
 	data := make([]byte, headerSize)
 	binary.LittleEndian.PutUint32(data[1:5], uint32(MimeHeader))
