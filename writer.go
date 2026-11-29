@@ -801,7 +801,7 @@ func rewriteArchiveDetailed(
 	)
 
 	if opts.signHashVersion != 0 && !parseSealedKey(opts.SealedKey).enabled {
-		hfHasher = sha1.New() //nolint:gosec
+		hfHasher = sha1.New() //nolint:gosec // PBO signature compatibility requires SHA-1 for Hash1.
 		hfTeeWriter = io.MultiWriter(w, hfHasher)
 	}
 

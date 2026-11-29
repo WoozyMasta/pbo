@@ -194,6 +194,7 @@ func prefixOverride(left, right string) (string, bool) {
 }
 
 // compareArchives orders records by source and then by path.
+//
 //nolint:gocritic // slices.SortFunc requires a comparator that accepts Archive values.
 func compareArchives(left, right inventory.Archive) int {
 	return cmp.Or(
