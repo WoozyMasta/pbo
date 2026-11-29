@@ -21,13 +21,14 @@ func (document *svgDocument) addAudit(archives []inventory.Archive) {
 
 	prefixes := make(map[string][]inventory.Archive)
 
-	for _, archive := range archives {
+	for index := range archives {
+		archive := &archives[index]
 		if archive.Kind == inventory.KindEBO || archive.Prefix == "" {
 			continue
 		}
 
 		key := strings.ToLower(pbo.NormalizePath(archive.Prefix))
-		prefixes[key] = append(prefixes[key], archive)
+		prefixes[key] = append(prefixes[key], *archive)
 	}
 
 	document.appendPrefixAudit(prefixes)
@@ -56,7 +57,8 @@ func (document *svgDocument) appendPrefixAudit(prefixes map[string][]inventory.A
 		slices.SortFunc(archives, compareArchives)
 
 		rows := make([]svgAuditRow, 0, len(archives))
-		for _, archive := range archives {
+		for index := range archives {
+			archive := &archives[index]
 			source, id, link, _ := parseSVGSource(archive.Source)
 			rows = append(rows, svgAuditRow{
 				Kind: "duplicate",
@@ -86,12 +88,14 @@ func (document *svgDocument) appendOverrideAudit(archives []inventory.Archive) {
 	groups := make(map[string]map[string]inventory.Archive)
 	displayPrefixes := make(map[string]string)
 
-	for index, left := range ordered {
+	for index := range ordered {
+		left := &ordered[index]
 		if left.Kind == inventory.KindEBO || left.Prefix == "" {
 			continue
 		}
 
-		for _, right := range ordered[index+1:] {
+		for rightIndex := index + 1; rightIndex < len(ordered); rightIndex++ {
+			right := &ordered[rightIndex]
 			if right.Kind == inventory.KindEBO || right.Prefix == "" ||
 				left.Source == right.Source ||
 				left.Path == right.Path {
@@ -109,12 +113,12 @@ func (document *svgDocument) appendOverrideAudit(archives []inventory.Archive) {
 				displayPrefixes[key] = target
 			}
 
-			groups[key][archiveIdentity(left)] = left
-			groups[key][archiveIdentity(right)] = right
+			groups[key][archiveIdentity(left)] = *left
+			groups[key][archiveIdentity(right)] = *right
 
-			overrideArchive := left
+			overrideArchive := *left
 			if !strings.EqualFold(pbo.NormalizePath(left.Prefix), target) {
-				overrideArchive = right
+				overrideArchive = *right
 			}
 
 			document.OverrideArchives[overrideArchive.Path] = true
@@ -132,6 +136,8 @@ func (document *svgDocument) appendOverrideAudit(archives []inventory.Archive) {
 		group := groups[key]
 		ordered := make([]inventory.Archive, 0, len(group))
 
+		// Map values are not addressable, so materialize values for sorting.
+		//nolint:gocritic // Each value must be copied into the sortable slice.
 		for _, archive := range group {
 			ordered = append(ordered, archive)
 		}
@@ -139,7 +145,8 @@ func (document *svgDocument) appendOverrideAudit(archives []inventory.Archive) {
 		slices.SortFunc(ordered, compareArchives)
 
 		rows := make([]svgAuditRow, 0, len(ordered))
-		for _, archive := range ordered {
+		for index := range ordered {
+			archive := &ordered[index]
 			source, id, link, _ := parseSVGSource(archive.Source)
 			rows = append(rows, svgAuditRow{
 				Cells: []svgAuditCell{
@@ -160,7 +167,7 @@ func (document *svgDocument) appendOverrideAudit(archives []inventory.Archive) {
 }
 
 // archiveIdentity distinguishes records that share a physical path across sources.
-func archiveIdentity(archive inventory.Archive) string {
+func archiveIdentity(archive *inventory.Archive) string {
 	return archive.Source + "\x00" + archive.Path + "\x00" + archive.RelativePath
 }
 
@@ -187,6 +194,7 @@ func prefixOverride(left, right string) (string, bool) {
 }
 
 // compareArchives orders records by source and then by path.
+//nolint:gocritic // slices.SortFunc requires a comparator that accepts Archive values.
 func compareArchives(left, right inventory.Archive) int {
 	return cmp.Or(
 		cmp.Compare(left.Source, right.Source),
@@ -198,9 +206,10 @@ func compareArchives(left, right inventory.Archive) int {
 func (document *svgDocument) appendShadowingAudit(archives []inventory.Archive) {
 	shadowing := make([]inventory.Archive, 0)
 
-	for _, archive := range archives {
+	for index := range archives {
+		archive := &archives[index]
 		if archive.FSShadowing {
-			shadowing = append(shadowing, archive)
+			shadowing = append(shadowing, *archive)
 		}
 	}
 
@@ -212,7 +221,8 @@ func (document *svgDocument) appendShadowingAudit(archives []inventory.Archive) 
 
 	rows := make([]svgAuditRow, 0, len(shadowing))
 
-	for _, archive := range shadowing {
+	for index := range shadowing {
+		archive := &shadowing[index]
 		source, id, link, _ := parseSVGSource(archive.Source)
 		rows = append(rows, svgAuditRow{
 			Cells: []svgAuditCell{

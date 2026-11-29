@@ -14,6 +14,7 @@ import (
 )
 
 // Matches returns a copy of the selected records in source order.
+//nolint:gocritic // Keep value receivers so callers can use methods on temporary Selection values.
 func (s Selection) Matches() []Match {
 	matches := make([]Match, len(s.entries))
 	for index := range s.entries {
@@ -36,6 +37,7 @@ func (s Selection) Matches() []Match {
 
 // Entries returns raw entry metadata suitable for pbo.ExtractOptions.Entries.
 // It always returns a non-nil slice, including when the selection is empty.
+//nolint:gocritic // Keep value receivers so callers can use methods on temporary Selection values.
 func (s Selection) Entries() []pbo.EntryInfo {
 	entries := make([]pbo.EntryInfo, len(s.entries))
 	copy(entries, s.entries)
@@ -44,11 +46,13 @@ func (s Selection) Entries() []pbo.EntryInfo {
 }
 
 // Statistics returns counters for the completed selection pass.
+//nolint:gocritic // Keep value receivers so callers can use methods on temporary Selection values.
 func (s Selection) Statistics() Statistics {
 	return s.statistics
 }
 
 // View builds display paths after selection without changing raw match identity.
+//nolint:gocritic // Keep the value parameter so callers can pass a Selection directly.
 func View(selection Selection, opts ViewOptions) ([]ViewEntry, error) {
 	var safeEntries []pbo.EntryInfo
 

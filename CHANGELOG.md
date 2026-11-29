@@ -28,6 +28,11 @@ and this project adheres to [Semantic Versioning][].
   with configurable directory filters and link traversal.
 * `pbo/inventory/svg` rendering for PBO inventory.
 
+### Fixed
+
+* `inventory.Scan` reports malformed archives instead of panicking when
+  trailer-digest inspection cannot create a reader.
+
 ## [0.5.0][] - 2026-11-22
 
 ### Added

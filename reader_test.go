@@ -457,10 +457,8 @@ func TestReadHeaders_DoesNotRequireValidEntryTable(t *testing.T) {
 	raw := make([]byte, headerSize, headerSize+1+5)
 	binary.LittleEndian.PutUint32(raw[1:5], uint32(MimeHeader))
 
-	// Header terminator.
-	raw = append(raw, 0x00)
-	// Broken entry table content (name without full 20-byte field block).
-	raw = append(raw, 'a', 0x00, 0x01, 0x02, 0x03)
+	// Header terminator and malformed entry record without its full 20-byte field block.
+	raw = append(raw, 0x00, 'a', 0x00, 0x01, 0x02, 0x03)
 
 	if err := os.WriteFile(path, raw, 0o600); err != nil {
 		t.Fatalf("write pbo: %v", err)
@@ -1470,8 +1468,8 @@ func createManualPBOWithAbsoluteOffsetsAndGaps(t *testing.T) (string, uint32, ui
 
 	regionLen := int(secondOffset) + len("world") - dataStart
 	region := make([]byte, regionLen)
-	copy(region[int(firstOffset)-dataStart:], []byte("hello"))
-	copy(region[int(secondOffset)-dataStart:], []byte("world"))
+	copy(region[int(firstOffset)-dataStart:], "hello")
+	copy(region[int(secondOffset)-dataStart:], "world")
 
 	raw = append(raw, region...)
 

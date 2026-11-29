@@ -267,6 +267,7 @@ func loadCanonicalSourceManifest(t *testing.T, manifest canonicalCorpusManifest)
 }
 
 // loadCanonicalPayloadManifest verifies the expected extracted files against their source PBO.
+//nolint:gocritic // Test fixture values are small in count and keeping value parameters simplifies test calls.
 func loadCanonicalPayloadManifest(t *testing.T, artifact canonicalPBOArtifact) canonicalPayloadManifest {
 	t.Helper()
 
@@ -343,6 +344,7 @@ func assertSHA256(t *testing.T, data []byte, want, name string) {
 }
 
 // verifyCanonicalPBO independently parses the plain sequential PBO fixture and validates its trailer.
+//nolint:gocritic // Test fixture values are small in count and keeping value parameters simplifies test calls.
 func verifyCanonicalPBO(t *testing.T, data []byte, artifact canonicalPBOArtifact) {
 	t.Helper()
 

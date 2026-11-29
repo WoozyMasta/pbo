@@ -380,11 +380,28 @@ func TestScanInvalidInputs(t *testing.T) {
 	}
 }
 
+// TestScanTrailerDigestReportsMalformedArchive verifies trailer-aware scans keep malformed files diagnostic.
+func TestScanTrailerDigestReportsMalformedArchive(t *testing.T) {
+	t.Parallel()
+
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "broken.pbo"), []byte("not a PBO"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	catalog, err := inventory.Scan(t.Context(), root, inventory.Options{IncludeTrailerDigest: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(catalog.Archives) != 1 || catalog.Archives[0].TrailerSHA1 != "" || len(catalog.Diagnostics) == 0 {
+		t.Fatalf("malformed archive result = %+v", catalog)
+	}
+}
+
 // relativePaths returns scan order without comparing absolute fixture paths.
 func relativePaths(catalog inventory.Catalog) []string {
 	paths := make([]string, 0, len(catalog.Archives))
-	for _, archive := range catalog.Archives {
-		paths = append(paths, archive.RelativePath)
+	for index := range catalog.Archives {
+		paths = append(paths, catalog.Archives[index].RelativePath)
 	}
 
 	return paths

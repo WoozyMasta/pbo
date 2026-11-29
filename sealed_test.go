@@ -715,7 +715,7 @@ func TestSealedTransform_RandomBytesRoundTrip(t *testing.T) {
 func sealedTestKey() SealedKey {
 	var key SealedKey
 
-	copy(key[:], []byte("test-sealed-key!"))
+	copy(key[:], "test-sealed-key!")
 
 	return key
 }

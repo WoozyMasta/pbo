@@ -399,7 +399,7 @@ func (r *failingPayloadReader) Read(p []byte) (int, error) {
 
 	r.readPartial = true
 
-	return copy(p, []byte("partial payload")), nil
+	return copy(p, "partial payload"), nil
 }
 
 // Close satisfies io.ReadCloser for the synthetic payload reader.

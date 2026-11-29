@@ -341,6 +341,7 @@ func assertReaderHeaders(t *testing.T, reader *Reader, expected map[string]strin
 }
 
 // assertNoOpEditorPreservesPBO verifies index order, metadata, headers, packed payloads, and trailer.
+//nolint:gocritic // This test-only fixture is passed by value for simple call sites; it is not a hot path.
 func assertNoOpEditorPreservesPBO(t *testing.T, sourcePath string, artifact canonicalPBOArtifact) {
 	t.Helper()
 

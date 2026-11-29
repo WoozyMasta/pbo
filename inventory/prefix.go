@@ -78,18 +78,21 @@ func (tree *Tree) Add(source string, catalog Catalog) {
 
 	changedParents := make(map[*PrefixNode]struct{})
 
-	for _, archive := range catalog.Archives {
+	for index := range catalog.Archives {
+		archive := &catalog.Archives[index]
 		size := uint64(max(archive.SizeBytes, 0))
 		ebo := archive.Kind == KindEBO
 
 		if source != "" {
-			archive.Source = source
+			relabeledArchive := *archive
+			relabeledArchive.Source = source
+			archive = &relabeledArchive
 		}
 
 		tree.root.countArchive(size, archive.FSShadowing, ebo)
 
 		if archive.Prefix == "" {
-			tree.root.Archives = append(tree.root.Archives, archive)
+			tree.root.Archives = append(tree.root.Archives, *archive)
 
 			continue
 		}
@@ -111,7 +114,7 @@ func (tree *Tree) Add(source string, catalog Catalog) {
 			node = child
 		}
 
-		node.Archives = append(node.Archives, archive)
+		node.Archives = append(node.Archives, *archive)
 	}
 
 	for node := range changedParents {

@@ -70,7 +70,8 @@ func (document *svgDocument) addOverview(archives []inventory.Archive, duration 
 
 	sourceTotals := make(map[string]*sourceSize)
 
-	for _, archive := range archives {
+	for index := range archives {
+		archive := &archives[index]
 		archiveSize := uint64(max(archive.SizeBytes, 0))
 		size += archiveSize
 

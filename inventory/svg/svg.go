@@ -266,13 +266,14 @@ func layoutSVG(tree *inventory.Tree, root *inventory.PrefixNode, prefix string, 
 			share = formatSVGShare(branch.node.SizeBytes, branch.parentSize)
 		}
 
-		document.addRow(box, branch.parent, branch.depth, branch.node.SizeBytes, share)
+		document.addRow(&box, branch.parent, branch.depth, branch.node.SizeBytes, share)
 
 		if opts.MaxDepth != 0 && branch.depth >= opts.MaxDepth {
 			continue
 		}
 
-		for _, archive := range branch.node.Archives {
+		for index := range branch.node.Archives {
+			archive := &branch.node.Archives[index]
 			if archive.Prefix != "" {
 				document.addArchive(archive, row, branch.depth+1)
 			}
@@ -329,7 +330,8 @@ func sumEBOBytes(root *inventory.PrefixNode) uint64 {
 		node := pending[len(pending)-1]
 		pending = pending[:len(pending)-1]
 
-		for _, archive := range node.Archives {
+		for index := range node.Archives {
+			archive := &node.Archives[index]
 			if archive.Kind == inventory.KindEBO {
 				size += uint64(max(archive.SizeBytes, 0))
 			}
@@ -342,7 +344,7 @@ func sumEBOBytes(root *inventory.PrefixNode) uint64 {
 }
 
 // addArchive gives a leaf its provenance and a text label for shadowing.
-func (document *svgDocument) addArchive(archive inventory.Archive, parent, depth int) {
+func (document *svgDocument) addArchive(archive *inventory.Archive, parent, depth int) {
 	label := archive.RelativePath
 	if archive.Source != "" {
 		label = archive.Source + " | " + label
@@ -360,11 +362,11 @@ func (document *svgDocument) addArchive(archive inventory.Archive, parent, depth
 		Override:  document.OverrideArchives[archive.Path],
 	}
 
-	document.addRow(box, parent, depth, uint64(max(archive.SizeBytes, 0)), "")
+	document.addRow(&box, parent, depth, uint64(max(archive.SizeBytes, 0)), "")
 }
 
 // addRow sizes a label and connects its box to the parent box with an elbow.
-func (document *svgDocument) addRow(row svgRow, parent, depth int, size uint64, share string) {
+func (document *svgDocument) addRow(row *svgRow, parent, depth int, size uint64, share string) {
 	visible := compactSVGLabel(row.Label)
 	row.Title = escapeSVGText(fmt.Sprintf("%s | %d bytes", row.Label, size))
 	row.Label = escapeSVGText(visible)
@@ -391,11 +393,11 @@ func (document *svgDocument) addRow(row svgRow, parent, depth int, size uint64, 
 	}
 
 	document.Width = max(document.Width, row.X+row.Width+svgMargin)
-	document.Rows = append(document.Rows, row)
+	document.Rows = append(document.Rows, *row)
 }
 
 // archiveBoxClass gives EBO its own style and uses provenance for PBOs.
-func archiveBoxClass(archive inventory.Archive) string {
+func archiveBoxClass(archive *inventory.Archive) string {
 	if archive.Kind == inventory.KindEBO {
 		return "ebo-box"
 	}
