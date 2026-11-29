@@ -390,7 +390,9 @@ func (state *scanner) readArchive(relative string, kind ArchiveKind) {
 			archive.TrailerSHA1 = hex.EncodeToString(digest[:])
 		}
 
-		_ = reader.Close()
+		if reader != nil {
+			_ = reader.Close()
+		}
 	}
 
 	state.catalog.Archives = append(state.catalog.Archives, archive)
