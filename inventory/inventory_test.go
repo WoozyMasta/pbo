@@ -316,6 +316,20 @@ func TestScanLinks(t *testing.T) {
 		}
 	}
 
+	selectedRoot := filepath.Join(root, "selected-root")
+	if err := os.Symlink(outside, selectedRoot); err != nil {
+		t.Skipf("root symlink creation is unavailable: %v", err)
+	}
+
+	selectedCatalog, err := inventory.Scan(t.Context(), selectedRoot, inventory.Options{})
+	if err != nil {
+		t.Fatalf("scan explicitly selected symlink root: %v", err)
+	}
+
+	if got := relativePaths(selectedCatalog); !slices.Equal(got, []string{"extra.pbo"}) {
+		t.Fatalf("explicit symlink root paths=%v, want [extra.pbo]", got)
+	}
+
 	cases := []struct {
 		name string            // subtest name
 		opts inventory.Options // requested traversal policy

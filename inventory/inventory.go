@@ -185,7 +185,9 @@ func Scan(ctx context.Context, root string, opts Options) (Catalog, error) {
 			return os.Open(filepath.Join(absolute, relative))
 		}
 	} else {
-		info, err := os.Lstat(absolute)
+		// An explicitly selected root may itself be a symlink or junction.
+		// Stat follows that root; the confined walk still skips nested links.
+		info, err := os.Stat(absolute)
 		if err != nil {
 			return Catalog{}, fmt.Errorf("stat PBO inventory root %q: %w", absolute, err)
 		}
