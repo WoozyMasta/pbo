@@ -31,6 +31,27 @@ var (
 	benchLookupSink uint32
 )
 
+// countingReaderAt records exact ReaderAt calls for structural benchmarks.
+type countingReaderAt struct {
+	io.ReaderAt       // Source archive reader.
+	calls       int64 // Number of delegated ReadAt calls.
+}
+
+// countingWriterAt records exact WriteAt calls and updates the benchmark buffer.
+type countingWriterAt struct {
+	data  []byte // Mutable archive bytes used by the in-place transform.
+	calls int64  // Number of delegated WriteAt calls.
+}
+
+// seekBuffer is a minimal in-memory WriteSeeker for benchmarks
+// that need Seek(0, SeekCurrent) to return the current write position.
+//
+// It does NOT implement WriteAt, so it exercises the Seek+Write fallback path in Pack.
+type seekBuffer struct {
+	buf []byte
+	pos int
+}
+
 // BenchmarkOpenParse measures opening and parsing an archive with a typical index.
 func BenchmarkOpenParse(b *testing.B) {
 	path := createBenchPBO(b, benchDefaultEntries)
@@ -212,74 +233,6 @@ func BenchmarkLookupEntryIndexedLargeIndex(b *testing.B) {
 	}
 }
 
-// benchmarkExtractWithSanitize benchmarks full extract flow with optional path sanitization.
-func benchmarkExtractWithSanitize(b *testing.B, sanitizeNames bool) {
-	path := createBenchPBO(b, benchDefaultEntries)
-	dir := b.TempDir()
-	opts := ExtractOptions{
-		MaxWorkers: 4,
-		RawNames:   !sanitizeNames,
-	}
-
-	b.ReportAllocs()
-
-	for i := 0; b.Loop(); i++ {
-		r, err := Open(path)
-		if err != nil {
-			b.Fatal(err)
-		}
-
-		out := filepath.Join(dir, "ext", fmt.Sprintf("run%d", i))
-		if err := os.MkdirAll(out, 0o750); err != nil {
-			_ = r.Close()
-
-			b.Fatal(err)
-		}
-
-		err = r.Extract(context.Background(), out, opts)
-		if closeErr := r.Close(); closeErr != nil {
-			b.Fatal(closeErr)
-		}
-
-		if err != nil {
-			b.Fatal(err)
-		}
-	}
-}
-
-// benchmarkLookupNames returns deterministic lookup sample for index benchmarks.
-func benchmarkLookupNames(entries []EntryInfo) []string {
-	if len(entries) == 0 {
-		return nil
-	}
-
-	const sampleSize = 2048
-
-	names := make([]string, 0, sampleSize)
-	step := max(len(entries)/sampleSize, 1)
-
-	for i := 0; i < len(entries); i += step {
-		names = append(names, entries[i].Path)
-		if len(names) >= sampleSize {
-			break
-		}
-	}
-
-	return names
-}
-
-// linearFindEntryByName is a benchmark-only baseline for O(n) path lookup.
-func linearFindEntryByName(entries []EntryInfo, name string) *EntryInfo {
-	lookupName := NormalizePath(name)
-	for i := range entries {
-		if NormalizePath(entries[i].Path) == lookupName {
-			return &entries[i]
-		}
-	}
-
-	return nil
-}
-
 // BenchmarkComputeHashSetLargeIndex measures signature hash generation for a large archive.
 func BenchmarkComputeHashSetLargeIndex(b *testing.B) {
 	path := createBenchLargeIndexPBO(b)
@@ -342,47 +295,6 @@ func BenchmarkPackWithCompress(b *testing.B) {
 // BenchmarkPackWithCompressNoMatch measures packing when no entries match compression rules.
 func BenchmarkPackWithCompressNoMatch(b *testing.B) {
 	benchmarkPackWithCompressionRule(b, "*.paa")
-}
-
-// benchmarkPackWithCompressionRule measures packing with one compression selection rule.
-func benchmarkPackWithCompressionRule(b *testing.B, rule string) {
-	data := bytes.Repeat([]byte("x"), 2000)
-	inputs := make([]Input, 10)
-
-	for i := range inputs {
-		inputs[i] = Input{
-			Path: filepath.Join("data", fmt.Sprintf("f%d.dat", i)),
-			Open: func() (io.ReadCloser, error) {
-				return io.NopCloser(bytes.NewReader(data)), nil
-			},
-			SizeHint: int64(len(data)),
-		}
-	}
-
-	opts := PackOptions{Compress: true, CompressRules: includeRules(rule)}
-	dir := b.TempDir()
-
-	b.ReportAllocs()
-
-	for i := 0; b.Loop(); i++ {
-		out := filepath.Join(dir, fmt.Sprintf("out%d.pbo", i))
-
-		f, err := os.Create(out)
-		if err != nil {
-			b.Fatal(err)
-		}
-
-		_, packErr := Pack(context.Background(), f, inputs, opts)
-		closeErr := f.Close()
-
-		if packErr != nil {
-			b.Fatal(packErr)
-		}
-
-		if closeErr != nil {
-			b.Fatal(closeErr)
-		}
-	}
 }
 
 // BenchmarkPackWithCompressFalseLowSizeHint measures bounded raw fallback for an underestimated candidate.
@@ -653,6 +565,260 @@ func BenchmarkSealedTransform64MiBCountingIO(b *testing.B) {
 	b.ReportMetric(float64(writeCalls), "writeat/op")
 }
 
+// ReadAt delegates the read and increments the call counter.
+func (r *countingReaderAt) ReadAt(p []byte, off int64) (int, error) {
+	r.calls++
+
+	return r.ReaderAt.ReadAt(p, off)
+}
+
+// WriteAt copies bytes into the buffer and increments the call counter.
+func (w *countingWriterAt) WriteAt(p []byte, off int64) (int, error) {
+	w.calls++
+	if off < 0 || off+int64(len(p)) > int64(len(w.data)) {
+		return 0, io.ErrShortWrite
+	}
+
+	copy(w.data[int(off):], p)
+
+	return len(p), nil
+}
+
+// Write appends bytes at the current position and extends the buffer as needed.
+func (s *seekBuffer) Write(p []byte) (int, error) {
+	needed := s.pos + len(p)
+	if needed > len(s.buf) {
+		s.buf = append(s.buf, make([]byte, needed-len(s.buf))...)
+	}
+
+	copy(s.buf[s.pos:], p)
+
+	s.pos += len(p)
+
+	return len(p), nil
+}
+
+// Seek moves the current position within the in-memory benchmark buffer.
+func (s *seekBuffer) Seek(offset int64, whence int) (int64, error) {
+	var abs int64
+
+	switch whence {
+	case io.SeekStart:
+		abs = offset
+
+	case io.SeekCurrent:
+		abs = int64(s.pos) + offset
+
+	case io.SeekEnd:
+		abs = int64(len(s.buf)) + offset
+
+	default:
+		return 0, fmt.Errorf("seekBuffer: invalid whence %d", whence)
+	}
+
+	if abs < 0 {
+		return 0, errors.New("seekBuffer: negative position")
+	}
+
+	s.pos = int(abs)
+
+	return abs, nil
+}
+
+// BenchmarkPackLargeIndexMemory packs 52,536 entries into an in-memory seekable buffer.
+// Isolates index-build and patch-loop CPU cost from disk I/O.
+// Uses the Seek+Write fallback path (seekBuffer does not implement WriteAt).
+func BenchmarkPackLargeIndexMemory(b *testing.B) {
+	inputs := makeLargeIndexInputs(b)
+	opts := PackOptions{}
+
+	b.ReportAllocs()
+
+	for b.Loop() {
+		var sb seekBuffer
+
+		if _, err := Pack(context.Background(), &sb, inputs, opts); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
+
+// BenchmarkPackLargeIndexFile packs 52,536 entries into a real *os.File.
+// Exercises the WriteAt fast path (once the patch-loop fix lands) and includes actual disk I/O cost.
+func BenchmarkPackLargeIndexFile(b *testing.B) {
+	inputs := makeLargeIndexInputs(b)
+	opts := PackOptions{}
+	dir := b.TempDir()
+
+	b.ReportAllocs()
+
+	for i := 0; b.Loop(); i++ {
+		out := filepath.Join(dir, fmt.Sprintf("large%d.pbo", i))
+
+		f, err := os.Create(out)
+		if err != nil {
+			b.Fatal(err)
+		}
+
+		_, packErr := Pack(context.Background(), f, inputs, opts)
+		closeErr := f.Close()
+
+		if packErr != nil {
+			b.Fatal(packErr)
+		}
+
+		if closeErr != nil {
+			b.Fatal(closeErr)
+		}
+	}
+}
+
+// BenchmarkPackAndHashFileLargeIndex measures PackAndHashFile end-to-end with 52,536 entries.
+// It includes hash1 computation (only payload region re-read) and inline trailer write.
+func BenchmarkPackAndHashFileLargeIndex(b *testing.B) {
+	inputs := makeLargeIndexInputs(b)
+	opts := PackOptions{}
+	dir := b.TempDir()
+
+	b.ReportAllocs()
+
+	for i := 0; b.Loop(); i++ {
+		out := filepath.Join(dir, fmt.Sprintf("large%d.pbo", i))
+
+		_, _, err := PackAndHashFile(context.Background(), out, inputs, opts, SignVersionV3, GameTypeDayZ)
+		if err != nil {
+			b.Fatal(err)
+		}
+	}
+}
+
+// makeLargeIndexInputs builds the 52,536-entry input slice used by large-index pack benchmarks.
+func makeLargeIndexInputs(b *testing.B) []Input {
+	b.Helper()
+
+	inputs := make([]Input, benchLargeIndexEntries)
+	open := benchOpenBytes(bytes.Repeat([]byte("x"), 96))
+
+	for i := range inputs {
+		inputs[i] = Input{
+			Path:     benchmarkLargePath(i),
+			Open:     open,
+			SizeHint: 96,
+		}
+	}
+
+	return inputs
+}
+
+// benchmarkExtractWithSanitize benchmarks full extract flow with optional path sanitization.
+func benchmarkExtractWithSanitize(b *testing.B, sanitizeNames bool) {
+	path := createBenchPBO(b, benchDefaultEntries)
+	dir := b.TempDir()
+	opts := ExtractOptions{
+		MaxWorkers: 4,
+		RawNames:   !sanitizeNames,
+	}
+
+	b.ReportAllocs()
+
+	for i := 0; b.Loop(); i++ {
+		r, err := Open(path)
+		if err != nil {
+			b.Fatal(err)
+		}
+
+		out := filepath.Join(dir, "ext", fmt.Sprintf("run%d", i))
+		if err := os.MkdirAll(out, 0o750); err != nil {
+			_ = r.Close()
+
+			b.Fatal(err)
+		}
+
+		err = r.Extract(context.Background(), out, opts)
+		if closeErr := r.Close(); closeErr != nil {
+			b.Fatal(closeErr)
+		}
+
+		if err != nil {
+			b.Fatal(err)
+		}
+	}
+}
+
+// benchmarkLookupNames returns deterministic lookup sample for index benchmarks.
+func benchmarkLookupNames(entries []EntryInfo) []string {
+	if len(entries) == 0 {
+		return nil
+	}
+
+	const sampleSize = 2048
+
+	names := make([]string, 0, sampleSize)
+	step := max(len(entries)/sampleSize, 1)
+
+	for i := 0; i < len(entries); i += step {
+		names = append(names, entries[i].Path)
+		if len(names) >= sampleSize {
+			break
+		}
+	}
+
+	return names
+}
+
+// linearFindEntryByName is a benchmark-only baseline for O(n) path lookup.
+func linearFindEntryByName(entries []EntryInfo, name string) *EntryInfo {
+	lookupName := NormalizePath(name)
+	for i := range entries {
+		if NormalizePath(entries[i].Path) == lookupName {
+			return &entries[i]
+		}
+	}
+
+	return nil
+}
+
+// benchmarkPackWithCompressionRule measures packing with one compression selection rule.
+func benchmarkPackWithCompressionRule(b *testing.B, rule string) {
+	data := bytes.Repeat([]byte("x"), 2000)
+	inputs := make([]Input, 10)
+
+	for i := range inputs {
+		inputs[i] = Input{
+			Path: filepath.Join("data", fmt.Sprintf("f%d.dat", i)),
+			Open: func() (io.ReadCloser, error) {
+				return io.NopCloser(bytes.NewReader(data)), nil
+			},
+			SizeHint: int64(len(data)),
+		}
+	}
+
+	opts := PackOptions{Compress: true, CompressRules: includeRules(rule)}
+	dir := b.TempDir()
+
+	b.ReportAllocs()
+
+	for i := 0; b.Loop(); i++ {
+		out := filepath.Join(dir, fmt.Sprintf("out%d.pbo", i))
+
+		f, err := os.Create(out)
+		if err != nil {
+			b.Fatal(err)
+		}
+
+		_, packErr := Pack(context.Background(), f, inputs, opts)
+		closeErr := f.Close()
+
+		if packErr != nil {
+			b.Fatal(packErr)
+		}
+
+		if closeErr != nil {
+			b.Fatal(closeErr)
+		}
+	}
+}
+
 // benchmarkReadEntryMemory measures full-memory reads after fixture setup.
 func benchmarkReadEntryMemory(b *testing.B, compressed bool) {
 	const entryPath = "bench/read-entry.txt"
@@ -759,37 +925,6 @@ func createBenchSealedPayload(b *testing.B, size int) []byte {
 	return data
 }
 
-// countingReaderAt records exact ReaderAt calls for structural benchmarks.
-type countingReaderAt struct {
-	io.ReaderAt       // Source archive reader.
-	calls       int64 // Number of delegated ReadAt calls.
-}
-
-// ReadAt delegates the read and increments the call counter.
-func (r *countingReaderAt) ReadAt(p []byte, off int64) (int, error) {
-	r.calls++
-
-	return r.ReaderAt.ReadAt(p, off)
-}
-
-// countingWriterAt records exact WriteAt calls and updates the benchmark buffer.
-type countingWriterAt struct {
-	data  []byte // Mutable archive bytes used by the in-place transform.
-	calls int64  // Number of delegated WriteAt calls.
-}
-
-// WriteAt copies bytes into the buffer and increments the call counter.
-func (w *countingWriterAt) WriteAt(p []byte, off int64) (int, error) {
-	w.calls++
-	if off < 0 || off+int64(len(p)) > int64(len(w.data)) {
-		return 0, io.ErrShortWrite
-	}
-
-	copy(w.data[int(off):], p)
-
-	return len(p), nil
-}
-
 // createBenchPBO builds a deterministic benchmark archive with fixed-size text entries.
 func createBenchPBO(b *testing.B, numEntries int) string {
 	b.Helper()
@@ -870,139 +1005,4 @@ func copyBenchFile(src string, dst string) error {
 	defer func() { _ = root.Close() }()
 
 	return root.WriteFile(filepath.Base(dst), data, 0o600)
-}
-
-// seekBuffer is a minimal in-memory WriteSeeker for benchmarks that need
-// Seek(0, SeekCurrent) to return the current write position. It does NOT
-// implement WriteAt, so it exercises the Seek+Write fallback path in Pack.
-type seekBuffer struct {
-	buf []byte
-	pos int
-}
-
-// Write appends bytes at the current position and extends the buffer as needed.
-func (s *seekBuffer) Write(p []byte) (int, error) {
-	needed := s.pos + len(p)
-	if needed > len(s.buf) {
-		s.buf = append(s.buf, make([]byte, needed-len(s.buf))...)
-	}
-
-	copy(s.buf[s.pos:], p)
-
-	s.pos += len(p)
-
-	return len(p), nil
-}
-
-// Seek moves the current position within the in-memory benchmark buffer.
-func (s *seekBuffer) Seek(offset int64, whence int) (int64, error) {
-	var abs int64
-
-	switch whence {
-	case io.SeekStart:
-		abs = offset
-
-	case io.SeekCurrent:
-		abs = int64(s.pos) + offset
-
-	case io.SeekEnd:
-		abs = int64(len(s.buf)) + offset
-
-	default:
-		return 0, fmt.Errorf("seekBuffer: invalid whence %d", whence)
-	}
-
-	if abs < 0 {
-		return 0, errors.New("seekBuffer: negative position")
-	}
-
-	s.pos = int(abs)
-
-	return abs, nil
-}
-
-// BenchmarkPackLargeIndexMemory packs 52,536 entries into an in-memory seekable
-// buffer. Isolates index-build and patch-loop CPU cost from disk I/O. Uses the
-// Seek+Write fallback path (seekBuffer does not implement WriteAt).
-func BenchmarkPackLargeIndexMemory(b *testing.B) {
-	inputs := makeLargeIndexInputs(b)
-	opts := PackOptions{}
-
-	b.ReportAllocs()
-
-	for b.Loop() {
-		var sb seekBuffer
-
-		if _, err := Pack(context.Background(), &sb, inputs, opts); err != nil {
-			b.Fatal(err)
-		}
-	}
-}
-
-// BenchmarkPackLargeIndexFile packs 52,536 entries into a real *os.File.
-// Exercises the WriteAt fast path (once the patch-loop fix lands) and includes
-// actual disk I/O cost.
-func BenchmarkPackLargeIndexFile(b *testing.B) {
-	inputs := makeLargeIndexInputs(b)
-	opts := PackOptions{}
-	dir := b.TempDir()
-
-	b.ReportAllocs()
-
-	for i := 0; b.Loop(); i++ {
-		out := filepath.Join(dir, fmt.Sprintf("large%d.pbo", i))
-
-		f, err := os.Create(out)
-		if err != nil {
-			b.Fatal(err)
-		}
-
-		_, packErr := Pack(context.Background(), f, inputs, opts)
-		closeErr := f.Close()
-
-		if packErr != nil {
-			b.Fatal(packErr)
-		}
-
-		if closeErr != nil {
-			b.Fatal(closeErr)
-		}
-	}
-}
-
-// BenchmarkPackAndHashFileLargeIndex measures PackAndHashFile end-to-end with 52,536 entries.
-// It includes hash1 computation (only payload region re-read) and inline trailer write.
-func BenchmarkPackAndHashFileLargeIndex(b *testing.B) {
-	inputs := makeLargeIndexInputs(b)
-	opts := PackOptions{}
-	dir := b.TempDir()
-
-	b.ReportAllocs()
-
-	for i := 0; b.Loop(); i++ {
-		out := filepath.Join(dir, fmt.Sprintf("large%d.pbo", i))
-
-		_, _, err := PackAndHashFile(context.Background(), out, inputs, opts, SignVersionV3, GameTypeDayZ)
-		if err != nil {
-			b.Fatal(err)
-		}
-	}
-}
-
-// makeLargeIndexInputs builds the 52,536-entry input slice used by large-index pack benchmarks.
-func makeLargeIndexInputs(b *testing.B) []Input {
-	b.Helper()
-
-	inputs := make([]Input, benchLargeIndexEntries)
-	open := benchOpenBytes(bytes.Repeat([]byte("x"), 96))
-
-	for i := range inputs {
-		inputs[i] = Input{
-			Path:     benchmarkLargePath(i),
-			Open:     open,
-			SizeHint: 96,
-		}
-	}
-
-	return inputs
 }

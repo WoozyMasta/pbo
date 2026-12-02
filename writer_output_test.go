@@ -14,6 +14,23 @@ import (
 	"testing"
 )
 
+var (
+	// errOutputInputOpen is returned by the synthetic input opener.
+	errOutputInputOpen = errors.New("test input open failure")
+	// errOutputPayloadRead is returned after the synthetic reader yields partial data.
+	errOutputPayloadRead = errors.New("test payload read failure")
+)
+
+// truncatingMemoryOutput models a seekable memory target that can be reset and read back.
+type truncatingMemoryOutput struct {
+	*memWriteSeeker
+}
+
+// failingPayloadReader returns a partial payload and then a stable read error.
+type failingPayloadReader struct {
+	readPartial bool
+}
+
 // TestPack_ResetsTruncatableOutput verifies packing truncates prior contents of a seekable output.
 func TestPack_ResetsTruncatableOutput(t *testing.T) {
 	t.Parallel()
@@ -350,11 +367,6 @@ func outputTestInputs() []Input {
 	}}
 }
 
-// truncatingMemoryOutput models a seekable memory target that can be reset and read back.
-type truncatingMemoryOutput struct {
-	*memWriteSeeker
-}
-
 // Truncate changes the length of the in-memory output.
 func (m *truncatingMemoryOutput) Truncate(size int64) error {
 	if size < 0 {
@@ -377,18 +389,6 @@ func (m *truncatingMemoryOutput) Truncate(size int64) error {
 // ReadAt provides random access to the current in-memory output bytes.
 func (m *truncatingMemoryOutput) ReadAt(p []byte, off int64) (int, error) {
 	return bytes.NewReader(m.buf).ReadAt(p, off)
-}
-
-var (
-	// errOutputInputOpen is returned by the synthetic input opener.
-	errOutputInputOpen = errors.New("test input open failure")
-	// errOutputPayloadRead is returned after the synthetic reader yields partial data.
-	errOutputPayloadRead = errors.New("test payload read failure")
-)
-
-// failingPayloadReader returns a partial payload and then a stable read error.
-type failingPayloadReader struct {
-	readPartial bool
 }
 
 // Read simulates an input stream failing after yielding some payload bytes.

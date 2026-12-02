@@ -13,12 +13,6 @@ import (
 	"unicode/utf8"
 )
 
-// legacyMetadataFile maps one legacy filename to its selected metadata field.
-type legacyMetadataFile struct {
-	name  string // accepted filename, compared using ASCII case folding
-	field string // metadata property assigned from the file
-}
-
 // legacyMetadataFiles lists supported read-only text metadata files.
 var legacyMetadataFiles = [...]legacyMetadataFile{
 	{
@@ -49,6 +43,12 @@ var legacyMetadataFiles = [...]legacyMetadataFile{
 		name:  "pboproduct.txt",
 		field: PropertyProduct,
 	},
+}
+
+// legacyMetadataFile maps one legacy filename to its selected metadata field.
+type legacyMetadataFile struct {
+	name  string // accepted filename, compared using ASCII case folding
+	field string // metadata property assigned from the file
 }
 
 // readLegacyDirectoryMetadata combines compatible root-level text aliases.

@@ -21,6 +21,13 @@ import (
 	"time"
 )
 
+const (
+	// packCopyBufferSize is per-pack temporary buffer used by streaming payload copy.
+	packCopyBufferSize = 64 * 1024
+	// compressionCandidateChunkSize bounds each retained piece of a compression candidate.
+	compressionCandidateChunkSize = 1 * 1024 * 1024
+)
+
 var (
 	// defaultPackWriterPool reuses default-sized bufio writers between Pack calls.
 	defaultPackWriterPool = sync.Pool{
@@ -34,13 +41,6 @@ var (
 			return new([packCopyBufferSize]byte)
 		},
 	}
-)
-
-const (
-	// packCopyBufferSize is per-pack temporary buffer used by streaming payload copy.
-	packCopyBufferSize = 64 * 1024
-	// compressionCandidateChunkSize bounds each retained piece of a compression candidate.
-	compressionCandidateChunkSize = 1 * 1024 * 1024
 )
 
 // writtenEntry stores concrete entry values produced during payload write.
@@ -69,41 +69,6 @@ type rewriteArchiveResult struct {
 	indexBuf      []byte // final index block; used to avoid re-reading for hash1
 	fileHash      []byte // inline file hash over sign-eligible packed bytes; nil when not requested
 	dataStart     int64  // payload start offset in the written file
-}
-
-// computeHash1ForFile returns hash1 over plain PBO content before the sealed transform is applied.
-// Sealed output is re-read because the hash covers the exact serialized PBO bytes.
-func computeHash1ForFile(
-	details *rewriteArchiveResult,
-	ra io.ReaderAt, fileEnd int64,
-	sealedKey *SealedKey,
-) ([]byte, error) {
-	if parseSealedKey(sealedKey).enabled {
-		return computeSignHash1(ra, fileEnd, false)
-	}
-
-	return computeHash1FromSections(details.headerSection, details.indexBuf, ra, details.dataStart, fileEnd)
-}
-
-// encodeHeaderSection re-encodes the header and KV pair bytes from memory.
-// This avoids re-reading the file to hash the header section when computing hash1.
-func encodeHeaderSection(header []byte, headers []HeaderPair) []byte {
-	n := len(header) + 1
-	for _, h := range headers {
-		n += len(h.Key) + 1 + len(h.Value) + 1
-	}
-
-	buf := make([]byte, 0, n)
-	buf = append(buf, header...)
-
-	for _, h := range headers {
-		buf = append(buf, h.Key...)
-		buf = append(buf, 0)
-		buf = append(buf, h.Value...)
-		buf = append(buf, 0)
-	}
-
-	return append(buf, 0)
 }
 
 // Pack writes a PBO to out from the given inputs.
@@ -1616,4 +1581,39 @@ func timeToUint32(t time.Time) uint32 {
 	}
 
 	return uint32(u)
+}
+
+// computeHash1ForFile returns hash1 over plain PBO content before the sealed transform is applied.
+// Sealed output is re-read because the hash covers the exact serialized PBO bytes.
+func computeHash1ForFile(
+	details *rewriteArchiveResult,
+	ra io.ReaderAt, fileEnd int64,
+	sealedKey *SealedKey,
+) ([]byte, error) {
+	if parseSealedKey(sealedKey).enabled {
+		return computeSignHash1(ra, fileEnd, false)
+	}
+
+	return computeHash1FromSections(details.headerSection, details.indexBuf, ra, details.dataStart, fileEnd)
+}
+
+// encodeHeaderSection re-encodes the header and KV pair bytes from memory.
+// This avoids re-reading the file to hash the header section when computing hash1.
+func encodeHeaderSection(header []byte, headers []HeaderPair) []byte {
+	n := len(header) + 1
+	for _, h := range headers {
+		n += len(h.Key) + 1 + len(h.Value) + 1
+	}
+
+	buf := make([]byte, 0, n)
+	buf = append(buf, header...)
+
+	for _, h := range headers {
+		buf = append(buf, h.Key...)
+		buf = append(buf, 0)
+		buf = append(buf, h.Value...)
+		buf = append(buf, 0)
+	}
+
+	return append(buf, 0)
 }

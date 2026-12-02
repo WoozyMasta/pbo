@@ -17,6 +17,14 @@ import (
 	"testing"
 )
 
+// syntheticReaderAt generates a fixed prefix and repeated fill bytes without a large fixture allocation.
+type syntheticReaderAt struct {
+	prefix     []byte // Fixed bytes at the beginning of the source.
+	size       int64  // Reported source size.
+	maxReadEnd int64  // Furthest byte returned to the caller.
+	fill       byte   // Repeated byte used after prefix.
+}
+
 // TestOpen_InvalidHeader verifies malformed header bytes are rejected.
 func TestOpen_InvalidHeader(t *testing.T) {
 	dir := t.TempDir()
@@ -196,41 +204,6 @@ func TestReader_PreservesRawControlAndInvalidUTF8EntryName(t *testing.T) {
 	if got := []byte(r.EntriesView()[0].Path); !bytes.Equal(got, name) {
 		t.Fatalf("raw name changed: got %v, want %v", got, name)
 	}
-}
-
-// makeReaderLimitFixture encodes a small raw PBO index for parser limit tests.
-//
-//nolint:makezero // A zeroed fixed-size PBO header must precede the appended index sections.
-func makeReaderLimitFixture(headers []HeaderPair, entryNames [][]byte) []byte {
-	data := make([]byte, headerSize)
-	binary.LittleEndian.PutUint32(data[1:5], uint32(MimeHeader))
-
-	for _, pair := range headers {
-		data = append(data, pair.Key...)
-		data = append(data, 0)
-		data = append(data, pair.Value...)
-		data = append(data, 0)
-	}
-
-	data = append(data, 0)
-	for _, name := range entryNames {
-		data = append(data, name...)
-		data = append(data, 0)
-		data = append(data, make([]byte, 20)...)
-	}
-
-	data = append(data, 0)
-	data = append(data, make([]byte, 20)...)
-
-	return data
-}
-
-// syntheticReaderAt generates a fixed prefix and repeated fill bytes without a large fixture allocation.
-type syntheticReaderAt struct {
-	prefix     []byte // Fixed bytes at the beginning of the source.
-	size       int64  // Reported source size.
-	maxReadEnd int64  // Furthest byte returned to the caller.
-	fill       byte   // Repeated byte used after prefix.
 }
 
 // ReadAt generates bytes and records the furthest source position accessed.
@@ -1519,4 +1492,31 @@ func createManualPBOMalformedStoredOffset(t *testing.T) string {
 	}
 
 	return path
+}
+
+// makeReaderLimitFixture encodes a small raw PBO index for parser limit tests.
+//
+//nolint:makezero // A zeroed fixed-size PBO header must precede the appended index sections.
+func makeReaderLimitFixture(headers []HeaderPair, entryNames [][]byte) []byte {
+	data := make([]byte, headerSize)
+	binary.LittleEndian.PutUint32(data[1:5], uint32(MimeHeader))
+
+	for _, pair := range headers {
+		data = append(data, pair.Key...)
+		data = append(data, 0)
+		data = append(data, pair.Value...)
+		data = append(data, 0)
+	}
+
+	data = append(data, 0)
+	for _, name := range entryNames {
+		data = append(data, name...)
+		data = append(data, 0)
+		data = append(data, make([]byte, 20)...)
+	}
+
+	data = append(data, 0)
+	data = append(data, make([]byte, 20)...)
+
+	return data
 }

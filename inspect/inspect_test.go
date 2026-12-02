@@ -18,6 +18,27 @@ import (
 	"github.com/woozymasta/pbo/inspect"
 )
 
+// errInjectedPayloadRead is returned by tests that fail one payload access.
+var errInjectedPayloadRead = errors.New("injected payload read failure")
+
+// archiveEntry describes one fixture entry used to build inspection test archives.
+type archiveEntry struct {
+	name         string
+	mime         pbo.MimeType
+	originalSize uint32
+	data         []byte
+}
+
+// countingReaderAt records payload access performed by inspect tests.
+type countingReaderAt struct {
+	reader      io.ReaderAt // reader is the wrapped archive source.
+	calls       int         // calls counts delegated ReadAt operations.
+	readOffsets []int64     // readOffsets stores offsets passed to delegated ReadAt calls.
+	readSizes   []int       // readSizes stores requested byte counts for delegated reads.
+	failOffset  int64       // failOffset is the first offset that triggers the injected error.
+	failAt      bool        // failAt enables the injected read error.
+}
+
 // TestSelectMetadataFiltersPreserveRawIdentityWithoutPayloadReads verifies filtering uses index data only.
 func TestSelectMetadataFiltersPreserveRawIdentityWithoutPayloadReads(t *testing.T) {
 	readerAt, archiveSize := newCountingArchive(t, []archiveEntry{
@@ -410,33 +431,6 @@ func TestSelectValidatesOptionsAndContext(t *testing.T) {
 	if _, err := inspect.Select(ctx, reader, inspect.Options{}); !errors.Is(err, context.Canceled) {
 		t.Fatalf("canceled Select error = %v, want context.Canceled", err)
 	}
-}
-
-// archiveEntry describes one fixture entry used to build inspection test archives.
-type archiveEntry struct {
-	name         string
-	mime         pbo.MimeType
-	originalSize uint32
-	data         []byte
-}
-
-// errInjectedPayloadRead is returned by tests that fail one payload access.
-var errInjectedPayloadRead = errors.New("injected payload read failure")
-
-// countingReaderAt records payload access performed by inspect tests.
-type countingReaderAt struct {
-	// reader is the wrapped archive source.
-	reader io.ReaderAt
-	// calls counts delegated ReadAt operations.
-	calls int
-	// readOffsets stores offsets passed to delegated ReadAt calls.
-	readOffsets []int64
-	// readSizes stores requested byte counts for delegated reads.
-	readSizes []int
-	// failOffset is the first offset that triggers the injected error.
-	failOffset int64
-	// failAt enables the injected read error.
-	failAt bool
 }
 
 // ReadAt records the requested range and optionally injects a payload read failure.

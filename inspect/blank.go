@@ -6,9 +6,6 @@ package inspect
 
 import "unicode/utf8"
 
-// blankScanResult describes whether a bounded payload is blank, contains a token, or is unknown.
-type blankScanResult uint8
-
 const (
 	// blankScanUnknown means the scanner cannot classify the bounded input safely.
 	blankScanUnknown blankScanResult = iota
@@ -17,6 +14,9 @@ const (
 	// blankScanHasContent means the input contains content beyond comments or whitespace.
 	blankScanHasContent
 )
+
+// blankScanResult describes whether a bounded payload is blank, contains a token, or is unknown.
+type blankScanResult uint8
 
 // scanBlankOnly checks one payload for ASCII whitespace and C-style comments.
 func scanBlankOnly(data []byte) blankScanResult {

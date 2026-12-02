@@ -14,25 +14,6 @@ import (
 	"strings"
 )
 
-// Editor accumulates archive edit operations and applies them on Commit.
-type Editor struct {
-	path        string
-	ops         []editOperation
-	propertyOps []editorPropertyOperation
-	opts        EditOptions
-}
-
-// editOperation stores one staged editor operation.
-type editOperation struct {
-	inputs      []Input
-	paths       []string
-	sourceIndex int
-	kind        editOperationKind
-}
-
-// editOperationKind identifies staged edit action type.
-type editOperationKind uint8
-
 const (
 	// editOperationAdd appends new entries and fails on existing path.
 	editOperationAdd editOperationKind = iota + 1
@@ -48,9 +29,6 @@ const (
 	editOperationDeleteAt
 )
 
-// editorPropertyOperationKind identifies a staged property mutation.
-type editorPropertyOperationKind uint8
-
 const (
 	// editorPropertySet stores or replaces one named property.
 	editorPropertySet editorPropertyOperationKind = iota + 1
@@ -60,11 +38,40 @@ const (
 	editorPropertyClear
 )
 
+// Editor accumulates archive edit operations and applies them on Commit.
+type Editor struct {
+	path        string                    // Archive path being edited.
+	ops         []editOperation           // Staged entry operations.
+	propertyOps []editorPropertyOperation // Staged header property mutations.
+	opts        EditOptions               // Options applied when committing the edits.
+}
+
+// editOperation stores one staged editor operation.
+type editOperation struct {
+	inputs      []Input           // Source entries for add and replace operations.
+	paths       []string          // Entry paths for delete and directory delete operations.
+	sourceIndex int               // Source entry index for replace-at and delete-at operations.
+	kind        editOperationKind // Operation to apply to the archive.
+}
+
+// editOperationKind identifies staged edit action type.
+type editOperationKind uint8
+
+// editorPropertyOperationKind identifies a staged property mutation.
+type editorPropertyOperationKind uint8
+
 // editorPropertyOperation stores one staged header mutation.
 type editorPropertyOperation struct {
-	name  string
-	value string
-	kind  editorPropertyOperationKind
+	name  string                      // Header property name affected by the operation.
+	value string                      // Value stored by a set operation; unused by delete.
+	kind  editorPropertyOperationKind // Mutation to apply to the property.
+}
+
+// plannedEditEntry tracks one ordered source or staged entry during plan construction.
+type plannedEditEntry struct {
+	item  rewriteEntry // Entry source and destination used to build the plan.
+	key   string       // Normalized archive path used for matching.
+	alive bool         // Whether the entry remains in the final plan.
 }
 
 // OpenEditor creates staged editor for file-based archive rewrite workflow.
@@ -437,13 +444,6 @@ func normalizeEditorPaths(paths []string) ([]string, error) {
 // normalizeEditorArchivePath converts path to canonical archive path form.
 func normalizeEditorArchivePath(raw string) (string, error) {
 	return normalizeArchiveEntryPath(raw)
-}
-
-// plannedEditEntry tracks one ordered source or staged entry during plan construction.
-type plannedEditEntry struct {
-	item  rewriteEntry
-	key   string
-	alive bool
 }
 
 // buildEditPlan applies staged operations while preserving source order and raw paths.

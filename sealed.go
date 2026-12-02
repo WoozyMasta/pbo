@@ -63,40 +63,6 @@ type sealedReaderAt struct {
 	key sealedKey
 }
 
-// prepareReaderAtWithSealedOptions wraps source reader with on-demand sealed decode when enabled.
-func prepareReaderAtWithSealedOptions(
-	ra io.ReaderAt,
-	size int64,
-	sealedKeyValue *SealedKey,
-	trailerMode TrailerMode,
-	limits ReaderLimits,
-) (io.ReaderAt, error) {
-	if ra == nil {
-		return nil, ErrNilReader
-	}
-
-	if err := validateTrailerMode(trailerMode); err != nil {
-		return nil, err
-	}
-
-	key := parseSealedKey(sealedKeyValue)
-
-	if !key.enabled {
-		return ra, nil
-	}
-
-	layout, err := buildSealedLayout(ra, size, limits)
-	if err != nil {
-		return nil, err
-	}
-
-	return &sealedReaderAt{
-		source: ra,
-		layout: layout,
-		key:    key,
-	}, nil
-}
-
 // ReadAt reads bytes from source and decodes transformed ranges in-place.
 func (s *sealedReaderAt) ReadAt(p []byte, off int64) (int, error) {
 	n, err := s.source.ReadAt(p, off)
@@ -107,42 +73,6 @@ func (s *sealedReaderAt) ReadAt(p []byte, off int64) (int, error) {
 	applySealedRangeInPlace(p[:n], off, s.layout, s.key)
 
 	return n, err
-}
-
-// applySealedTransformToWriteSeeker applies the sealed transform to packed output.
-func applySealedTransformToWriteSeeker(out io.WriteSeeker, sealedKeyValue *SealedKey) error {
-	if out == nil {
-		return ErrNilWriter
-	}
-
-	if !parseSealedKey(sealedKeyValue).enabled {
-		return nil
-	}
-
-	ra, ok := out.(io.ReaderAt)
-	if !ok {
-		return ErrReaderAtRequired
-	}
-
-	wa, ok := out.(io.WriterAt)
-	if !ok {
-		return ErrWriterAtRequired
-	}
-
-	size, err := out.Seek(0, io.SeekEnd)
-	if err != nil {
-		return fmt.Errorf("seek output end for sealed transform: %w", err)
-	}
-
-	if err := applySealedTransformToReadWriteAt(ra, wa, size, sealedKeyValue); err != nil {
-		return err
-	}
-
-	if _, err := out.Seek(0, io.SeekEnd); err != nil {
-		return fmt.Errorf("seek output end after sealed transform: %w", err)
-	}
-
-	return nil
 }
 
 // ToggleSealedInPlace toggles the sealed transform for an existing archive.
@@ -293,9 +223,6 @@ func validateTrailerMode(mode TrailerMode) error {
 
 	return fmt.Errorf("%w: unknown trailer mode %q", ErrInvalidHeader, mode)
 }
-
-// applySealedTransformInPlace transforms archive bytes in place.
-//
 
 // applySealedTransformInPlace applies the archive key transform directly to a byte slice.
 func applySealedTransformInPlace(data []byte, sealedKeyValue *SealedKey) error {
@@ -543,4 +470,74 @@ func checkedInt64ToUint32(v int64) (uint32, error) {
 	}
 
 	return uint32(v), nil
+}
+
+// prepareReaderAtWithSealedOptions wraps source reader with on-demand sealed decode when enabled.
+func prepareReaderAtWithSealedOptions(
+	ra io.ReaderAt,
+	size int64,
+	sealedKeyValue *SealedKey,
+	trailerMode TrailerMode,
+	limits ReaderLimits,
+) (io.ReaderAt, error) {
+	if ra == nil {
+		return nil, ErrNilReader
+	}
+
+	if err := validateTrailerMode(trailerMode); err != nil {
+		return nil, err
+	}
+
+	key := parseSealedKey(sealedKeyValue)
+
+	if !key.enabled {
+		return ra, nil
+	}
+
+	layout, err := buildSealedLayout(ra, size, limits)
+	if err != nil {
+		return nil, err
+	}
+
+	return &sealedReaderAt{
+		source: ra,
+		layout: layout,
+		key:    key,
+	}, nil
+}
+
+// applySealedTransformToWriteSeeker applies the sealed transform to packed output.
+func applySealedTransformToWriteSeeker(out io.WriteSeeker, sealedKeyValue *SealedKey) error {
+	if out == nil {
+		return ErrNilWriter
+	}
+
+	if !parseSealedKey(sealedKeyValue).enabled {
+		return nil
+	}
+
+	ra, ok := out.(io.ReaderAt)
+	if !ok {
+		return ErrReaderAtRequired
+	}
+
+	wa, ok := out.(io.WriterAt)
+	if !ok {
+		return ErrWriterAtRequired
+	}
+
+	size, err := out.Seek(0, io.SeekEnd)
+	if err != nil {
+		return fmt.Errorf("seek output end for sealed transform: %w", err)
+	}
+
+	if err := applySealedTransformToReadWriteAt(ra, wa, size, sealedKeyValue); err != nil {
+		return err
+	}
+
+	if _, err := out.Seek(0, io.SeekEnd); err != nil {
+		return fmt.Errorf("seek output end after sealed transform: %w", err)
+	}
+
+	return nil
 }

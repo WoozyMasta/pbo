@@ -16,6 +16,15 @@ import (
 	"testing"
 )
 
+// rawEditorEntry describes one exact index record and packed payload for editor tests.
+type rawEditorEntry struct {
+	path         string
+	data         []byte
+	mime         MimeType
+	originalSize uint32
+	timestamp    uint32
+}
+
 // TestEditorCommit_AddReplaceDeleteDir verifies a commit can add, replace, and remove entries under a directory.
 func TestEditorCommit_AddReplaceDeleteDir(t *testing.T) {
 	t.Parallel()
@@ -594,15 +603,6 @@ func createTestPBO(path string, files map[string][]byte, opts PackOptions) error
 	_, err := PackFile(context.Background(), path, inputs, opts)
 
 	return err
-}
-
-// rawEditorEntry describes one exact index record and packed payload for editor tests.
-type rawEditorEntry struct {
-	path         string
-	data         []byte
-	mime         MimeType
-	originalSize uint32
-	timestamp    uint32
 }
 
 // writeRawEditorArchive writes a minimal PBO without normalizing entry paths.

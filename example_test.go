@@ -16,42 +16,6 @@ import (
 	"github.com/woozymasta/pbo/inspect"
 )
 
-// exampleInput creates a repeatable archive input from text content.
-func exampleInput(path, content string) pbo.Input {
-	return pbo.Input{
-		Path: path,
-		Open: func() (io.ReadCloser, error) {
-			return io.NopCloser(strings.NewReader(content)), nil
-		},
-	}
-}
-
-// exampleArchive creates a temporary archive shared by the public API examples.
-func exampleArchive() (string, func(), error) {
-	dir, err := os.MkdirTemp("", "pbo-example-")
-	if err != nil {
-		return "", nil, err
-	}
-
-	cleanup := func() { _ = os.RemoveAll(dir) }
-	path := filepath.Join(dir, "example.pbo")
-
-	_, err = pbo.PackFile(context.Background(), path, []pbo.Input{
-		exampleInput("CON.txt", "reserved name"),
-		exampleInput("data/a:b.txt", "payload"),
-		exampleInput("scripts/main.c", "hello"),
-	}, pbo.PackOptions{
-		Headers: []pbo.HeaderPair{{Key: "prefix", Value: "demo"}},
-	})
-	if err != nil {
-		cleanup()
-
-		return "", nil, err
-	}
-
-	return path, cleanup, nil
-}
-
 // ExampleOpen demonstrates reading one entry from an archive.
 func ExampleOpen() {
 	path, cleanup, err := exampleArchive()
@@ -388,4 +352,40 @@ func ExampleOpenEditor() {
 
 	// Output:
 	// updated
+}
+
+// exampleInput creates a repeatable archive input from text content.
+func exampleInput(path, content string) pbo.Input {
+	return pbo.Input{
+		Path: path,
+		Open: func() (io.ReadCloser, error) {
+			return io.NopCloser(strings.NewReader(content)), nil
+		},
+	}
+}
+
+// exampleArchive creates a temporary archive shared by the public API examples.
+func exampleArchive() (string, func(), error) {
+	dir, err := os.MkdirTemp("", "pbo-example-")
+	if err != nil {
+		return "", nil, err
+	}
+
+	cleanup := func() { _ = os.RemoveAll(dir) }
+	path := filepath.Join(dir, "example.pbo")
+
+	_, err = pbo.PackFile(context.Background(), path, []pbo.Input{
+		exampleInput("CON.txt", "reserved name"),
+		exampleInput("data/a:b.txt", "payload"),
+		exampleInput("scripts/main.c", "hello"),
+	}, pbo.PackOptions{
+		Headers: []pbo.HeaderPair{{Key: "prefix", Value: "demo"}},
+	})
+	if err != nil {
+		cleanup()
+
+		return "", nil, err
+	}
+
+	return path, cleanup, nil
 }

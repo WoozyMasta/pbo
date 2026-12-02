@@ -16,6 +16,11 @@ import (
 	"testing"
 )
 
+// testWriterAt updates the byte slice used by sealed transform tests.
+type testWriterAt struct {
+	data []byte
+}
+
 // TestPackFileAndOpenWithOptions_SealedKeyRoundTrip verifies sealed archives can be packed and reopened with a key.
 func TestPackFileAndOpenWithOptions_SealedKeyRoundTrip(t *testing.T) {
 	t.Parallel()
@@ -526,46 +531,6 @@ func TestSealedTransformBatched_MatchesSegmentTransformAndRoundTrips(t *testing.
 	}
 }
 
-// applySealedTransformBySegments provides a block-aligned reference transform for tests.
-func applySealedTransformBySegments(data []byte, keyValue *SealedKey) error {
-	key := parseSealedKey(keyValue)
-
-	layout, err := buildSealedLayout(bytes.NewReader(data), int64(len(data)), ReaderLimits{})
-	if err != nil {
-		return err
-	}
-
-	transformSegment := func(segmentStart int64, segmentEnd int64, streamPos uint32) {
-		segment := data[int(segmentStart):int(segmentEnd)]
-		state := newSealedRC4StateForStreamPos(key, layout.seed, streamPos)
-		state.swapIndices()
-		state.apply(segment)
-	}
-
-	for blockStart := int64(0); blockStart < layout.transformEnd; blockStart += sealedBlockSize {
-		segmentStart := maxInt64(blockStart, layout.headerSkip)
-		segmentEnd := minInt64(blockStart+sealedBlockSize, layout.transformEnd)
-
-		if segmentStart >= segmentEnd {
-			continue
-		}
-
-		streamPos, err := checkedInt64ToUint32(blockStart)
-		if err != nil {
-			return err
-		}
-
-		transformSegment(segmentStart, segmentEnd, streamPos)
-	}
-
-	return nil
-}
-
-// testWriterAt updates the byte slice used by sealed transform tests.
-type testWriterAt struct {
-	data []byte
-}
-
 // WriteAt copies bytes into the test buffer at the requested offset.
 func (w testWriterAt) WriteAt(p []byte, off int64) (int, error) {
 	if off < 0 || off+int64(len(p)) > int64(len(w.data)) {
@@ -718,4 +683,39 @@ func sealedTestKey() SealedKey {
 	copy(key[:], "test-sealed-key!")
 
 	return key
+}
+
+// applySealedTransformBySegments provides a block-aligned reference transform for tests.
+func applySealedTransformBySegments(data []byte, keyValue *SealedKey) error {
+	key := parseSealedKey(keyValue)
+
+	layout, err := buildSealedLayout(bytes.NewReader(data), int64(len(data)), ReaderLimits{})
+	if err != nil {
+		return err
+	}
+
+	transformSegment := func(segmentStart int64, segmentEnd int64, streamPos uint32) {
+		segment := data[int(segmentStart):int(segmentEnd)]
+		state := newSealedRC4StateForStreamPos(key, layout.seed, streamPos)
+		state.swapIndices()
+		state.apply(segment)
+	}
+
+	for blockStart := int64(0); blockStart < layout.transformEnd; blockStart += sealedBlockSize {
+		segmentStart := maxInt64(blockStart, layout.headerSkip)
+		segmentEnd := minInt64(blockStart+sealedBlockSize, layout.transformEnd)
+
+		if segmentStart >= segmentEnd {
+			continue
+		}
+
+		streamPos, err := checkedInt64ToUint32(blockStart)
+		if err != nil {
+			return err
+		}
+
+		transformSegment(segmentStart, segmentEnd, streamPos)
+	}
+
+	return nil
 }

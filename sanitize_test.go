@@ -15,6 +15,12 @@ import (
 	"unicode/utf8"
 )
 
+// manualEntry describes a raw entry used to construct malformed-path fixtures.
+type manualEntry struct {
+	data []byte
+	name string
+}
+
 // TestSanitizePathSegment checks reserved names, invalid characters, and safe path segments.
 func TestSanitizePathSegment(t *testing.T) {
 	t.Parallel()
@@ -340,12 +346,6 @@ func TestExtractOptionsRawNamesFlag(t *testing.T) {
 	if !opts.RawNames {
 		t.Fatal("RawNames=true must disable sanitization")
 	}
-}
-
-// manualEntry describes a raw entry used to construct malformed-path fixtures.
-type manualEntry struct {
-	data []byte
-	name string
 }
 
 // createManualPBOWithNamedEntries writes a minimal uncompressed PBO with entries in provided order.

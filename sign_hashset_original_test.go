@@ -112,6 +112,12 @@ type biPublicKey struct {
 	ModulusLE []byte
 }
 
+// canonicalBinaryReader decodes fixed-width values from canonical fixture data.
+type canonicalBinaryReader struct {
+	data   []byte
+	offset int
+}
+
 // TestCanonicalCorpusIntegrity verifies frozen fixture bytes without using PBO or bisign APIs.
 func TestCanonicalCorpusIntegrity(t *testing.T) {
 	root := canonicalCorpusDir
@@ -604,12 +610,6 @@ func parseCanonicalPublicKey(data []byte) (biPublicKey, error) {
 	key.Exponent = exponent
 
 	return key, nil
-}
-
-// canonicalBinaryReader decodes fixed-width values from canonical fixture data.
-type canonicalBinaryReader struct {
-	data   []byte
-	offset int
 }
 
 // readPublicKey reads the BI public key header shared by .bikey and .bisign files.

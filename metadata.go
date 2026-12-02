@@ -96,89 +96,6 @@ func ReadMetadataFromReaderAt(ra io.ReaderAt, size int64, limits ReaderLimits) (
 	return state.metadata, nil
 }
 
-// propertyKeyEqual compares property keys using exact ASCII case-insensitive matching.
-func propertyKeyEqual(left string, right string) bool {
-	if len(left) != len(right) {
-		return false
-	}
-
-	for i := 0; i < len(left); i++ {
-		leftChar := left[i]
-		rightChar := right[i]
-
-		if leftChar >= 'A' && leftChar <= 'Z' {
-			leftChar += 'a' - 'A'
-		}
-
-		if rightChar >= 'A' && rightChar <= 'Z' {
-			rightChar += 'a' - 'A'
-		}
-
-		if leftChar != rightChar {
-			return false
-		}
-	}
-
-	return true
-}
-
-// propertyValue returns the first value whose key matches the requested property name.
-func propertyValue(headers []HeaderPair, name string) (string, bool) {
-	for _, header := range headers {
-		if propertyKeyEqual(header.Key, name) {
-			return header.Value, true
-		}
-	}
-
-	return "", false
-}
-
-// setProperty replaces matching properties with one value and preserves its first position.
-func setProperty(headers []HeaderPair, name string, value string) []HeaderPair {
-	updated := make([]HeaderPair, 0, len(headers)+1)
-	found := false
-
-	for _, header := range headers {
-		if !propertyKeyEqual(header.Key, name) {
-			updated = append(updated, header)
-
-			continue
-		}
-
-		if found {
-			continue
-		}
-
-		header.Value = value
-		updated = append(updated, header)
-		found = true
-	}
-
-	if !found {
-		updated = append(updated, HeaderPair{Key: name, Value: value})
-	}
-
-	return updated
-}
-
-// deleteProperty removes all properties whose key matches the requested name.
-func deleteProperty(headers []HeaderPair, name string) []HeaderPair {
-	for _, header := range headers {
-		if propertyKeyEqual(header.Key, name) {
-			updated := make([]HeaderPair, 0, len(headers)-1)
-			for _, candidate := range headers {
-				if !propertyKeyEqual(candidate.Key, name) {
-					updated = append(updated, candidate)
-				}
-			}
-
-			return updated
-		}
-	}
-
-	return headers
-}
-
 // Property returns the first matching named property without trimming its key or value.
 func (r *Reader) Property(name string) (string, bool) {
 	if r == nil {
@@ -290,17 +207,6 @@ func (opts *PackOptions) ApplyMetadata(metadata Metadata) {
 	}
 
 	opts.SetFSShadowing(metadata.FSShadowing)
-}
-
-// validateHeaderProperties rejects property values that cannot be NUL-terminated safely.
-func validateHeaderProperties(headers []HeaderPair) error {
-	for i, header := range headers {
-		if header.Key == "" || strings.IndexByte(header.Key, 0) >= 0 || strings.IndexByte(header.Value, 0) >= 0 {
-			return fmt.Errorf("%w: property %d has an empty key or NUL byte", ErrInvalidHeaderProperty, i)
-		}
-	}
-
-	return nil
 }
 
 // ReadHeaders opens a PBO and returns only header key-value pairs without parsing entry table.
@@ -450,4 +356,98 @@ func openFileWithSize(path string) (*os.File, int64, error) {
 	}
 
 	return f, fi.Size(), nil
+}
+
+// propertyKeyEqual compares property keys using exact ASCII case-insensitive matching.
+func propertyKeyEqual(left string, right string) bool {
+	if len(left) != len(right) {
+		return false
+	}
+
+	for i := 0; i < len(left); i++ {
+		leftChar := left[i]
+		rightChar := right[i]
+
+		if leftChar >= 'A' && leftChar <= 'Z' {
+			leftChar += 'a' - 'A'
+		}
+
+		if rightChar >= 'A' && rightChar <= 'Z' {
+			rightChar += 'a' - 'A'
+		}
+
+		if leftChar != rightChar {
+			return false
+		}
+	}
+
+	return true
+}
+
+// propertyValue returns the first value whose key matches the requested property name.
+func propertyValue(headers []HeaderPair, name string) (string, bool) {
+	for _, header := range headers {
+		if propertyKeyEqual(header.Key, name) {
+			return header.Value, true
+		}
+	}
+
+	return "", false
+}
+
+// setProperty replaces matching properties with one value and preserves its first position.
+func setProperty(headers []HeaderPair, name string, value string) []HeaderPair {
+	updated := make([]HeaderPair, 0, len(headers)+1)
+	found := false
+
+	for _, header := range headers {
+		if !propertyKeyEqual(header.Key, name) {
+			updated = append(updated, header)
+
+			continue
+		}
+
+		if found {
+			continue
+		}
+
+		header.Value = value
+		updated = append(updated, header)
+		found = true
+	}
+
+	if !found {
+		updated = append(updated, HeaderPair{Key: name, Value: value})
+	}
+
+	return updated
+}
+
+// deleteProperty removes all properties whose key matches the requested name.
+func deleteProperty(headers []HeaderPair, name string) []HeaderPair {
+	for _, header := range headers {
+		if propertyKeyEqual(header.Key, name) {
+			updated := make([]HeaderPair, 0, len(headers)-1)
+			for _, candidate := range headers {
+				if !propertyKeyEqual(candidate.Key, name) {
+					updated = append(updated, candidate)
+				}
+			}
+
+			return updated
+		}
+	}
+
+	return headers
+}
+
+// validateHeaderProperties rejects property values that cannot be NUL-terminated safely.
+func validateHeaderProperties(headers []HeaderPair) error {
+	for i, header := range headers {
+		if header.Key == "" || strings.IndexByte(header.Key, 0) >= 0 || strings.IndexByte(header.Value, 0) >= 0 {
+			return fmt.Errorf("%w: property %d has an empty key or NUL byte", ErrInvalidHeaderProperty, i)
+		}
+	}
+
+	return nil
 }

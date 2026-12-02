@@ -11,6 +11,36 @@ import (
 	"testing"
 )
 
+// TestOpen_ManualPBO verifies the reader parses a hand-built minimal PBO.
+func TestOpen_ManualPBO(t *testing.T) {
+	path := createManualPBO(t, []byte("hello"))
+
+	r, err := Open(path)
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+
+	defer func() { _ = r.Close() }()
+
+	entries := r.Entries()
+	if len(entries) != 1 {
+		t.Fatalf("expected 1 entry, got %d", len(entries))
+	}
+
+	if entries[0].Path != "a.txt" || entries[0].DataSize != 5 {
+		t.Errorf("entry: path=%q dataSize=%d", entries[0].Path, entries[0].DataSize)
+	}
+
+	data, err := r.ReadEntry("a.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if string(data) != "hello" {
+		t.Errorf("data: got %q", data)
+	}
+}
+
 // createManualPBO writes a minimal PBO with one entry "a.txt" and the given payload; returns the path.
 func createManualPBO(t *testing.T, payload []byte) string {
 	t.Helper()
@@ -105,34 +135,4 @@ func createManualPBOWithEntryPath(t *testing.T, entryPath string, payload []byte
 	}
 
 	return path
-}
-
-// TestOpen_ManualPBO verifies the reader parses a hand-built minimal PBO.
-func TestOpen_ManualPBO(t *testing.T) {
-	path := createManualPBO(t, []byte("hello"))
-
-	r, err := Open(path)
-	if err != nil {
-		t.Fatalf("Open: %v", err)
-	}
-
-	defer func() { _ = r.Close() }()
-
-	entries := r.Entries()
-	if len(entries) != 1 {
-		t.Fatalf("expected 1 entry, got %d", len(entries))
-	}
-
-	if entries[0].Path != "a.txt" || entries[0].DataSize != 5 {
-		t.Errorf("entry: path=%q dataSize=%d", entries[0].Path, entries[0].DataSize)
-	}
-
-	data, err := r.ReadEntry("a.txt")
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if string(data) != "hello" {
-		t.Errorf("data: got %q", data)
-	}
 }

@@ -18,6 +18,19 @@ import (
 	"github.com/woozymasta/pathrules"
 )
 
+// observedReadReader counts bytes consumed from its wrapped source.
+type observedReadReader struct {
+	reader io.Reader // reader is the wrapped source.
+	read   int64     // read is the total number of bytes consumed from the source.
+}
+
+// observedWriteBuffer records source consumption when the first write begins.
+type observedWriteBuffer struct {
+	src            *observedReadReader // src is the source whose read count is sampled at the first write.
+	data           bytes.Buffer        // data stores all bytes written to the buffer.
+	firstWriteRead int64               // firstWriteRead records how much source data was consumed before writing began.
+}
+
 // TestShouldUseCompressionForInput checks compression rules and profile eligibility for each input.
 func TestShouldUseCompressionForInput(t *testing.T) {
 	t.Parallel()
@@ -681,30 +694,12 @@ func TestPack_AdvisorySizeHintsDoNotRejectActualSmallArchive(t *testing.T) {
 	}
 }
 
-// observedReadReader counts bytes consumed from its wrapped source.
-type observedReadReader struct {
-	// reader is the wrapped source.
-	reader io.Reader
-	// read is the total number of bytes consumed from the source.
-	read int64
-}
-
 // Read forwards bytes while tracking source consumption.
 func (r *observedReadReader) Read(p []byte) (int, error) {
 	n, err := r.reader.Read(p)
 	r.read += int64(n)
 
 	return n, err
-}
-
-// observedWriteBuffer records source consumption when the first write begins.
-type observedWriteBuffer struct {
-	// src is the source whose read count is sampled at the first write.
-	src *observedReadReader
-	// data stores all bytes written to the buffer.
-	data bytes.Buffer
-	// firstWriteRead records how much source data was consumed before writing began.
-	firstWriteRead int64
 }
 
 // Write records the first-write boundary and stores all written bytes.

@@ -11,6 +11,7 @@ import (
 )
 
 // NormalizePath converts an archive/internal path to normalized slash-separated form.
+//
 // It trims spaces, accepts both "/" and "\", removes leading "./" and "/", and cleans "." segments.
 func NormalizePath(raw string) string {
 	raw = normalizePathForMatching(raw)
@@ -23,11 +24,6 @@ func NormalizePath(raw string) string {
 	}
 
 	return strings.TrimSuffix(raw, "/")
-}
-
-// archiveLookupKey normalizes separators and folds ASCII case for archive identity.
-func archiveLookupKey(raw string) string {
-	return asciiLower(NormalizePath(raw))
 }
 
 // NormalizePrefixHeader normalizes PBO "prefix" header value to "\" separators.
@@ -99,4 +95,9 @@ func isCanonicalArchivePath(s string) bool {
 	}
 
 	return true
+}
+
+// archiveLookupKey normalizes separators and folds ASCII case for archive identity.
+func archiveLookupKey(raw string) string {
+	return asciiLower(NormalizePath(raw))
 }

@@ -17,6 +17,9 @@ import (
 	"github.com/woozymasta/pbo/inventory/svg"
 )
 
+// closedWriter simulates a destination that rejects all writes.
+type closedWriter struct{}
+
 // TestWriteSVG renders the inventory overview, source links, EBOs, and prefix tree.
 func TestWriteSVG(t *testing.T) {
 	t.Parallel()
@@ -206,9 +209,6 @@ func TestWriteSVGErrors(t *testing.T) {
 		})
 	}
 }
-
-// closedWriter simulates a destination that rejects all writes.
-type closedWriter struct{}
 
 // Write always reports a closed-pipe error for failure-path tests.
 func (closedWriter) Write([]byte) (int, error) {
