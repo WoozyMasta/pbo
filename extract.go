@@ -141,7 +141,7 @@ func (r *Reader) Extract(ctx context.Context, dstDir string, opts ExtractOptions
 			return err
 		}
 
-		return writeDirectoryMetadataToRoot(root, metadataData, fileMode == ExtractFileModeCreateOnly)
+		return publishDirectoryMetadataToRoot(root, metadataData, fileMode == ExtractFileModeCreateOnly)
 	}
 
 	workers := extractWorkerCount(opts.MaxWorkers, len(workItems))
@@ -214,7 +214,7 @@ enqueueLoop:
 	}
 
 	if writeMetadata {
-		return writeDirectoryMetadataToRoot(root, metadataData, fileMode == ExtractFileModeCreateOnly)
+		return publishDirectoryMetadataToRoot(root, metadataData, fileMode == ExtractFileModeCreateOnly)
 	}
 
 	return nil

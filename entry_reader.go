@@ -41,8 +41,37 @@ type nopCloser struct {
 	io.Reader
 }
 
+// packedEntryReader limits random-access reads to one entry's stored payload.
+type packedEntryReader struct {
+	reader   io.ReaderAt // reader supplies the archive's random-access bytes.
+	offset   int64       // offset is the payload's absolute archive offset.
+	size     int64       // size is the stored payload length.
+	position int64       // position is the number of payload bytes already read.
+}
+
 // Close closes nopCloser (no-op).
 func (nopCloser) Close() error {
+	return nil
+}
+
+// Read reads the next stored payload bytes without crossing the entry boundary.
+func (r *packedEntryReader) Read(dst []byte) (int, error) {
+	if r.position >= r.size {
+		return 0, io.EOF
+	}
+
+	if remaining := r.size - r.position; int64(len(dst)) > remaining {
+		dst = dst[:remaining]
+	}
+
+	count, err := r.reader.ReadAt(dst, r.offset+r.position)
+	r.position += int64(count)
+
+	return count, err
+}
+
+// Close closes packedEntryReader (no-op).
+func (*packedEntryReader) Close() error {
 	return nil
 }
 
@@ -338,9 +367,35 @@ func (r *Reader) OpenPackedEntryInfo(info EntryInfo) (io.ReadCloser, error) {
 		return nil, ErrClosed
 	}
 
-	sr := io.NewSectionReader(r.ra, int64(info.Offset), int64(info.DataSize))
+	return &packedEntryReader{
+		reader: r.ra,
+		offset: int64(info.Offset),
+		size:   int64(info.DataSize),
+	}, nil
+}
 
-	return nopCloser{Reader: sr}, nil
+// ReadPackedEntryInfoPrefix reads up to len(dst) raw stored bytes of one entry.
+// It does not decompress the payload and never reads beyond the entry boundary.
+func (r *Reader) ReadPackedEntryInfoPrefix(info EntryInfo, dst []byte) (int, error) {
+	if r == nil || r.ra == nil {
+		return 0, ErrNilReader
+	}
+
+	r.mu.Lock()
+
+	closed := r.closed
+	r.mu.Unlock()
+
+	if closed {
+		return 0, ErrClosed
+	}
+
+	readSize := min(uint64(len(dst)), uint64(info.DataSize))
+	if readSize == 0 {
+		return 0, nil
+	}
+
+	return r.ra.ReadAt(dst[:readSize], int64(info.Offset))
 }
 
 // CopyPackedEntryInfoTo copies the raw stored bytes of an entry into dst.

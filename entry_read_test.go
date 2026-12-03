@@ -63,6 +63,50 @@ func TestReadEntry_MatchesStreamingForRawCompressedAndEmpty(t *testing.T) {
 				t.Fatalf("OpenEntry: %v", err)
 			}
 
+			packedStream, err := r.OpenPackedEntryInfo(*r.findEntryByName(name))
+			if err != nil {
+				t.Fatalf("OpenPackedEntryInfo: %v", err)
+			}
+
+			packed, err := io.ReadAll(packedStream)
+			_ = packedStream.Close()
+
+			if err != nil {
+				t.Fatalf("read packed stream: %v", err)
+			}
+
+			var copiedPacked bytes.Buffer
+
+			if _, err := r.CopyPackedEntryInfoTo(*r.findEntryByName(name), &copiedPacked); err != nil {
+				t.Fatalf("CopyPackedEntryInfoTo: %v", err)
+			}
+
+			if !bytes.Equal(packed, copiedPacked.Bytes()) {
+				t.Fatalf("packed stream differs from copy: got %d bytes, want %d", len(packed), copiedPacked.Len())
+			}
+
+			packedPrefix := make([]byte, len(packed)+1)
+
+			prefixSize, err := r.ReadPackedEntryInfoPrefix(*r.findEntryByName(name), packedPrefix)
+			if err != nil {
+				t.Fatalf("ReadPackedEntryInfoPrefix: %v", err)
+			}
+
+			if prefixSize != len(packed) || !bytes.Equal(packedPrefix[:prefixSize], packed) {
+				t.Fatalf("packed prefix = %d bytes, want %d matching bytes", prefixSize, len(packed))
+			}
+
+			shortPrefix := make([]byte, min(3, len(packed)))
+
+			shortSize, err := r.ReadPackedEntryInfoPrefix(*r.findEntryByName(name), shortPrefix)
+			if err != nil {
+				t.Fatalf("ReadPackedEntryInfoPrefix short buffer: %v", err)
+			}
+
+			if shortSize != len(shortPrefix) || !bytes.Equal(shortPrefix, packed[:shortSize]) {
+				t.Fatalf("short packed prefix = %d bytes, want %d matching bytes", shortSize, len(shortPrefix))
+			}
+
 			want, err := io.ReadAll(stream)
 			_ = stream.Close()
 

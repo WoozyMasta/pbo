@@ -433,6 +433,11 @@ func writeDirectoryMetadataToRoot(root *os.Root, data []byte, createOnly bool) e
 		return err
 	}
 
+	return publishDirectoryMetadataToRoot(root, data, createOnly)
+}
+
+// publishDirectoryMetadataToRoot installs metadata after the caller's initial destination check.
+func publishDirectoryMetadataToRoot(root *os.Root, data []byte, createOnly bool) error {
 	tempName, file, err := createMetadataTemp(root)
 	if err != nil {
 		return fmt.Errorf("create metadata temporary file: %w", err)
