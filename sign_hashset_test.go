@@ -513,8 +513,8 @@ func TestValidateSignHashArgsRequiresGameType(t *testing.T) {
 	}
 }
 
-// TestComputeSignFileHashFromReaderAtRequiresGameTypeForEmptyEntries validates empty input too.
-func TestComputeSignFileHashFromReaderAtRequiresGameTypeForEmptyEntries(t *testing.T) {
+// TestComputeSignFileHashReaderAtEmptyEntriesNeedsGameType validates empty input too.
+func TestComputeSignFileHashReaderAtEmptyEntriesNeedsGameType(t *testing.T) {
 	t.Parallel()
 
 	_, err := computeSignFileHashFromReaderAt(

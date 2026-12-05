@@ -49,7 +49,7 @@ fuzz:
 	$(GO) test -run='^$$' -fuzz='^FuzzOpenEntry$$' -fuzztime=$(FUZZ_TIME) .
 	$(GO) test -run='^$$' -fuzz='^FuzzExtract$$' -fuzztime=$(FUZZ_TIME) .
 
-.PHONY: download verify vet tidy tidy-check fmt fmt-check vulncheck lint lint-fix align align-fix
+.PHONY: download verify vet tidy tidy-check fmt fmt-check vulncheck lint lint-fix lint-names align align-fix
 
 download:
 	$(GO) mod download
@@ -79,13 +79,19 @@ fmt-check:
 vulncheck:
 	$(VULNCHECK) ./... $(if $(filter 1,$(VULNCHECK_SOFT)),|| test $$? -eq 3)
 
-lint:
+lint: lint-names
 	$(LINTER) run ./...
 
-lint-fix: fmt
+lint-fix: fmt lint-names
 	$(LINTER) run --fix --disable=goheader ./...
 	@git grep --untracked --exclude-standard -nE '^//.*(\^20\[|\^\()' -- '*.go'; test $$? -eq 1
 	$(LINTER) run --enable-only=goheader ./...
+
+lint-names:
+	@if out=$$(git grep -nP '^(?!.*//\s*nolint:fname\b)\s*func\s+\w{65,}\(' -- '*.go'); then \
+		printf '%s\n' 'Function names exceed 64 characters. Shorten them:' "$$out"; \
+		exit 1; \
+	else test $$? -eq 1; fi
 
 align:
 	$(ALIGNER) ./...

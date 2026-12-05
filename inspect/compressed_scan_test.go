@@ -233,8 +233,8 @@ func TestSelectScanCompressedSmallHonorsBothBudgets(t *testing.T) {
 	}
 }
 
-// TestSelectScanCompressedSmallReportsTrailingDataAndHeuristicCompression checks diagnostics for both conditions.
-func TestSelectScanCompressedSmallReportsTrailingDataAndHeuristicCompression(t *testing.T) {
+// TestSelectScanCompressedSmallReportsTrailingAndFallback checks both diagnostics.
+func TestSelectScanCompressedSmallReportsTrailingAndFallback(t *testing.T) {
 	payload := []byte("MLOD")
 	packed := compressFixture(t, payload)
 	packed = append(packed, 0xde, 0xad)
@@ -282,8 +282,8 @@ func TestSelectScanCompressedSmallReportsTrailingDataAndHeuristicCompression(t *
 	}
 }
 
-// TestSelectScanCompressedSmallAppliesContentTypeFiltersToDecodedBytes verifies filters use decompressed content.
-func TestSelectScanCompressedSmallAppliesContentTypeFiltersToDecodedBytes(t *testing.T) {
+// TestSelectScanCompressedSmallFiltersDecodedContentTypes verifies filters use decompressed content.
+func TestSelectScanCompressedSmallFiltersDecodedContentTypes(t *testing.T) {
 	image := append([]byte("\x89PNG\r\n\x1a\n"), make([]byte, 152)...)
 	reader := openTestReader(t, []archiveEntry{{
 		name:         "resource.bin",
