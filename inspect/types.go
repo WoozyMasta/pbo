@@ -129,6 +129,8 @@ type Selection struct {
 	sourceIndices []int
 	// probeResults stores content diagnostics aligned with entries.
 	probeResults []probeDiagnostic
+	// trackProbeResults reports whether this selection records per-entry diagnostics.
+	trackProbeResults bool
 	// statistics summarizes the completed selection pass.
 	statistics Statistics
 }

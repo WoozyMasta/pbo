@@ -19,7 +19,12 @@ import (
 func (s Selection) Matches() []Match {
 	matches := make([]Match, len(s.entries))
 	for index := range s.entries {
-		diagnostic := s.probeResults[index]
+		var diagnostic probeDiagnostic
+
+		if index < len(s.probeResults) {
+			diagnostic = s.probeResults[index]
+		}
+
 		matches[index] = Match{
 			SourceIndex:    s.sourceIndices[index],
 			Raw:            s.entries[index],

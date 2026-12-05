@@ -5,6 +5,7 @@
 package inspect
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"slices"
@@ -60,21 +61,14 @@ func probeEntry(
 
 	if len(knownPrefix) < readLength && len(buffer) > 0 {
 		// Read packed bytes directly so probing never applies decompression or content transformations.
-		stream, err := reader.OpenPackedEntryInfo(entry)
-		if err != nil {
-			return probeDiagnostic{}, buffer, err
-		}
-
-		_, readErr := io.ReadFull(stream, buffer)
-		closeErr := stream.Close()
-
-		if readErr != nil {
+		count, readErr := reader.ReadPackedEntryInfoPrefix(entry, buffer)
+		if count != len(buffer) {
 			// Incomplete evidence must reach Select as an error, not look like a valid unknown probe.
-			return probeDiagnostic{}, buffer, readErr
-		}
+			if readErr == nil || errors.Is(readErr, io.EOF) {
+				readErr = io.ErrUnexpectedEOF
+			}
 
-		if closeErr != nil {
-			return probeDiagnostic{}, buffer, closeErr
+			return probeDiagnostic{}, buffer, readErr
 		}
 	}
 
@@ -106,20 +100,13 @@ func readPackedPayload(reader *pbo.Reader, entry pbo.EntryInfo, buffer []byte) (
 		return buffer, nil
 	}
 
-	stream, err := reader.OpenPackedEntryInfo(entry)
-	if err != nil {
+	count, err := reader.ReadPackedEntryInfoPrefix(entry, buffer)
+	if count != len(buffer) {
+		if err == nil || errors.Is(err, io.EOF) {
+			err = io.ErrUnexpectedEOF
+		}
+
 		return nil, err
-	}
-
-	_, readErr := io.ReadFull(stream, buffer)
-	closeErr := stream.Close()
-
-	if readErr != nil {
-		return nil, readErr
-	}
-
-	if closeErr != nil {
-		return nil, closeErr
 	}
 
 	return buffer, nil
@@ -127,21 +114,21 @@ func readPackedPayload(reader *pbo.Reader, entry pbo.EntryInfo, buffer []byte) (
 
 // analyzeContentPrefix classifies a caller-owned prefix without performing I/O.
 func analyzeContentPrefix(name string, data []byte, limit uint32) probeDiagnostic {
-	required := bimime.RequiredPrefix(name, bimime.ProfileThorough)
-	prefix := data
-
-	if required >= 0 && len(prefix) > required {
-		// BIMIME's extension-specific requirement avoids analyzing irrelevant trailing bytes.
-		prefix = prefix[:required]
-	}
-
-	if uint64(len(prefix)) > uint64(limit) {
+	analysisPrefix := data
+	if uint64(len(analysisPrefix)) > uint64(limit) {
 		// Keep caller policy authoritative even when a reusable input buffer is larger.
-		prefix = prefix[:limit]
+		analysisPrefix = analysisPrefix[:limit]
 	}
 
-	result := bimime.Analyze(name, prefix, bimime.ProfileThorough)
-	textLike, binary := classifyTextLike(prefix)
+	result := bimime.Analyze(name, analysisPrefix, bimime.ProfileThorough)
+	textPrefix := analysisPrefix
+
+	if len(textPrefix) > result.RequiredPrefix {
+		// BIMIME's extension-specific requirement avoids scanning irrelevant trailing bytes.
+		textPrefix = textPrefix[:result.RequiredPrefix]
+	}
+
+	textLike, binary := classifyTextLike(textPrefix)
 
 	return probeDiagnostic{
 		result:   result,

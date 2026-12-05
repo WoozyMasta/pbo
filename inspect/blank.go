@@ -57,6 +57,16 @@ func scanBlankOnly(data []byte) blankScanResult {
 						break
 					}
 
+					if current < utf8.RuneSelf {
+						if isBinaryControlByte(current) {
+							return blankScanUnknown
+						}
+
+						position++
+
+						continue
+					}
+
 					width, unknown := scanCommentRune(data[position:])
 					if unknown {
 						return blankScanUnknown
@@ -71,11 +81,22 @@ func scanBlankOnly(data []byte) blankScanResult {
 				closed := false
 
 				for position < len(data) {
-					if data[position] == '*' && position+1 < len(data) && data[position+1] == '/' {
+					current = data[position]
+					if current == '*' && position+1 < len(data) && data[position+1] == '/' {
 						position += 2
 						closed = true
 
 						break
+					}
+
+					if current < utf8.RuneSelf {
+						if isBinaryControlByte(current) {
+							return blankScanUnknown
+						}
+
+						position++
+
+						continue
 					}
 
 					width, unknown := scanCommentRune(data[position:])

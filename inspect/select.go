@@ -55,13 +55,26 @@ func Select(ctx context.Context, reader *pbo.Reader, opts Options) (Selection, e
 	// Visited counts the full index, including records rejected by metadata filters.
 	entries := reader.EntriesView()
 	scanner := selectionScanner{
-		ctx:               ctx,
-		reader:            reader,
-		opts:              opts,
-		selection:         Selection{statistics: Statistics{Visited: len(entries)}},
+		ctx:    ctx,
+		reader: reader,
+		opts:   opts,
+		selection: Selection{
+			statistics:        Statistics{Visited: len(entries)},
+			trackProbeResults: tracksProbeResults(opts),
+		},
 		maxBlankScanBytes: maxBlankScanBytes,
 		prefix:            prefix,
 		prefixWithSlash:   prefixWithSlash,
+	}
+
+	if ctx.Done() == nil && keepsAllEntries(opts) {
+		capacity := len(entries)
+		scanner.selection.entries = make([]pbo.EntryInfo, 0, capacity)
+		scanner.selection.sourceIndices = make([]int, 0, capacity)
+
+		if scanner.selection.trackProbeResults {
+			scanner.selection.probeResults = make([]probeDiagnostic, 0, capacity)
+		}
 	}
 
 	for index, entry := range entries {
@@ -88,6 +101,27 @@ func Select(ctx context.Context, reader *pbo.Reader, opts Options) (Selection, e
 	scanner.selection.statistics.Excluded = scanner.selection.statistics.Visited - scanner.selection.statistics.Selected
 
 	return scanner.selection, nil
+}
+
+// tracksProbeResults reports whether enabled payload checks produce per-entry diagnostics.
+func tracksProbeResults(opts Options) bool {
+	return opts.SkipBlankOnly || opts.ProbeContentType || opts.ScanCompressedSmall
+}
+
+// keepsAllEntries reports whether selection options can exclude any index record.
+func keepsAllEntries(opts Options) bool {
+	return opts.PathPrefix == "" &&
+		len(opts.AllowedBinaryTypes) == 0 &&
+		opts.MinEstimatedSize == 0 &&
+		opts.MaxEstimatedSize == 0 &&
+		opts.MinStoredSize == 0 &&
+		opts.MaxStoredSize == 0 &&
+		!opts.ASCIIOnly &&
+		!opts.SkipEmpty &&
+		!opts.SkipInvalidPaths &&
+		!opts.SkipBlankOnly &&
+		!opts.SkipUnknownBinary &&
+		!opts.SkipDisallowedBinary
 }
 
 // validateOptions checks filter combinations and resolves zero-value defaults.
@@ -565,7 +599,10 @@ func (s *selectionScanner) skipBinaryMatch(compressed bool, diagnostic probeDiag
 func (s *Selection) appendEntry(sourceIndex int, entry pbo.EntryInfo, diagnostic probeDiagnostic) {
 	s.entries = append(s.entries, entry)
 	s.sourceIndices = append(s.sourceIndices, sourceIndex)
-	s.probeResults = append(s.probeResults, diagnostic)
+
+	if s.trackProbeResults {
+		s.probeResults = append(s.probeResults, diagnostic)
+	}
 }
 
 // readBlankPayload fills a reusable buffer and verifies the full stored payload was read.
