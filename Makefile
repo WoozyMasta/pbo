@@ -1,6 +1,7 @@
 GO              ?= go
 LINTER          ?= golangci-lint
 ALIGNER         ?= betteralign
+RUMDL           ?= rumdl
 VULNCHECK       ?= govulncheck
 VULNCHECK_SOFT  ?= 0
 BENCHSTAT       ?= benchstat
@@ -12,7 +13,7 @@ FUZZ_TIME       ?= 20s
 
 .PHONY: check-fast check ci
 
-check-fast: verify tidy vet align-fix lint-fix test
+check-fast: markdown-lint verify tidy vet align-fix lint-fix test
 check: check-fast test-race vulncheck fuzz
 ci: download tools-ci verify tidy-check vulncheck vet align lint test
 
@@ -115,6 +116,23 @@ tool-govulncheck:
 
 tool-benchstat:
 	$(GO) install golang.org/x/perf/cmd/benchstat@latest
+
+.PHONY: markdown-lint markdown-fix
+
+define run-rumdl
+	@if command -v $(RUMDL) &>/dev/null; then \
+		$(RUMDL) $(1); \
+	else \
+		echo "WARN: $(RUMDL) not found; skipping markdown lint."; \
+		echo 'WARN: Install it https://github.com/rvben/rumdl'; \
+	fi
+endef
+
+markdown-lint:
+	$(call run-rumdl,check)
+
+markdown-fix:
+	$(call run-rumdl,check --fix)
 
 .PHONY: release-notes
 
