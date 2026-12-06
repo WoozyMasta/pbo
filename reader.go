@@ -18,10 +18,12 @@ import (
 )
 
 const (
-	// readerScanChunkSize is a chunk size used by null-terminated string scanner.
-	readerScanChunkSize = 256
 	// readerEntryBufferSize is a sequential read buffer for entry table parsing.
 	readerEntryBufferSize = 64 * 1024
+	// metadataHeaderBufferSize bounds read-ahead for metadata-only header scans.
+	metadataHeaderBufferSize = 512
+	// readerAppendGrowthChunkSize is the minimum growth used by bounded byte slices.
+	readerAppendGrowthChunkSize = 256
 	// readerInitialEntryCapacity avoids payload-sized metadata preallocation.
 	readerInitialEntryCapacity = 128
 	// defaultMaxHeaderFieldBytes bounds one property key or value.
@@ -40,6 +42,12 @@ var (
 	entryTableReaderPool = sync.Pool{
 		New: func() any {
 			return bufio.NewReaderSize(bytes.NewReader(nil), readerEntryBufferSize)
+		},
+	}
+	// metadataHeaderReaderPool reuses small buffers without reading far into the entry table.
+	metadataHeaderReaderPool = sync.Pool{
+		New: func() any {
+			return bufio.NewReaderSize(bytes.NewReader(nil), metadataHeaderBufferSize)
 		},
 	}
 )
@@ -443,12 +451,15 @@ func parseRawMetadata(ra io.ReaderAt, size int64, limits ReaderLimits) (*Reader,
 	br := entryTableReaderPool.Get().(*bufio.Reader) //nolint:forcetypeassert // pool contains only *bufio.Reader
 	br.Reset(io.NewSectionReader(ra, 0, size))
 
-	defer entryTableReaderPool.Put(br)
+	defer func() {
+		br.Reset(nil)
+		entryTableReaderPool.Put(br)
+	}()
 
 	headers := make([]headerPair, 0, 4)
 
 	header, tableOffset, err := scanHeaderSectionBuffered(
-		ra, br, size, limits, func(key, value string) {
+		br, size, limits, func(key, value string) {
 			headers = append(headers, headerPair{Key: key, Value: value})
 		},
 	)
@@ -504,28 +515,26 @@ func scanHeaderSection(
 		return 0, fmt.Errorf("%w: short header", ErrInvalidHeader)
 	}
 
-	br := entryTableReaderPool.Get().(*bufio.Reader) //nolint:forcetypeassert // pool contains only *bufio.Reader
+	br := metadataHeaderReaderPool.Get().(*bufio.Reader) //nolint:forcetypeassert // pool contains only *bufio.Reader
 	br.Reset(io.NewSectionReader(ra, 0, size))
 
-	defer entryTableReaderPool.Put(br)
+	defer func() {
+		br.Reset(nil)
+		metadataHeaderReaderPool.Put(br)
+	}()
 
-	_, offset, err := scanHeaderSectionBuffered(ra, br, size, limits, visit)
+	_, offset, err := scanHeaderSectionBuffered(br, size, limits, visit)
 
 	return offset, err
 }
 
 // scanHeaderSectionBuffered parses bounded properties from a stream positioned at the PBO start.
 func scanHeaderSectionBuffered(
-	ra io.ReaderAt,
 	br *bufio.Reader,
 	size int64,
 	limits ReaderLimits,
 	visit func(key, value string),
 ) ([]byte, int64, error) {
-	if ra == nil {
-		return nil, 0, ErrNilReader
-	}
-
 	if size < headerSize {
 		return nil, 0, fmt.Errorf("%w: short header", ErrInvalidHeader)
 	}
@@ -607,7 +616,12 @@ func readHeaderFieldBuffered(
 	}
 
 	remaining := max(headerEnd-offset-1, 0)
-	fieldLimit := min(maxFieldBytes, int(min(remaining, int64(maxFieldBytes))))
+	fieldLimit := maxFieldBytes
+
+	if remaining < int64(fieldLimit) {
+		fieldLimit = int(remaining)
+	}
+
 	value, n, err := readNullTerminatedBuffered(br, spill, fieldLimit)
 
 	if err != nil && errors.Is(err, io.EOF) && headerEnd < sourceSize {
@@ -928,82 +942,6 @@ func readNullTerminatedBuffered(br *bufio.Reader, spill *[]byte, maxBytes int) (
 	}
 }
 
-// readNullTerminated reads a bounded zero-terminated string from a declared source range.
-func readNullTerminated(ra io.ReaderAt, sourceSize, offset int64, maxBytes int, limitErr error) (string, int, error) {
-	if offset < 0 || offset >= sourceSize {
-		return "", 0, io.EOF
-	}
-
-	if maxBytes < 0 {
-		return "", 0, limitErr
-	}
-
-	if limitErr == nil {
-		limitErr = ErrReaderLimitExceeded
-	}
-
-	maxWireBytes := maxBytes
-	if maxWireBytes < int(^uint(0)>>1) {
-		maxWireBytes++
-	}
-
-	if available := sourceSize - offset; int64(maxWireBytes) > available {
-		maxWireBytes = int(available)
-	}
-
-	total := 0
-
-	var out []byte
-
-	// Scan larger chunks to avoid one-byte ReadAt calls on large indices.
-	var chunk [readerScanChunkSize]byte
-
-	for total < maxWireBytes {
-		readSize := min(len(chunk), maxWireBytes-total)
-		n, err := ra.ReadAt(chunk[:readSize], offset+int64(total))
-
-		if n > 0 {
-			part := chunk[:n]
-			if idx := bytes.IndexByte(part, 0); idx >= 0 {
-				if total+idx > maxBytes {
-					return "", 0, limitErr
-				}
-
-				consumed := total + idx + 1
-				if len(out) == 0 {
-					return string(part[:idx]), consumed, nil
-				}
-
-				if !appendBytesLimited(&out, part[:idx], maxBytes) {
-					return "", 0, limitErr
-				}
-
-				return string(out), consumed, nil
-			}
-
-			if total+n > maxBytes {
-				return "", 0, limitErr
-			}
-
-			if !appendBytesLimited(&out, part, maxBytes) {
-				return "", 0, limitErr
-			}
-
-			total += n
-		}
-
-		if err != nil {
-			return "", 0, err
-		}
-
-		if n == 0 {
-			return "", 0, io.EOF
-		}
-	}
-
-	return "", 0, limitErr
-}
-
 // appendBytesLimited grows a byte slice without exceeding its configured capacity bound.
 func appendBytesLimited(dst *[]byte, data []byte, maxBytes int) bool {
 	needed := len(*dst) + len(data)
@@ -1012,7 +950,7 @@ func appendBytesLimited(dst *[]byte, data []byte, maxBytes int) bool {
 	}
 
 	if needed > cap(*dst) {
-		newCapacity := min(max(readerScanChunkSize, cap(*dst)*2), maxBytes)
+		newCapacity := min(max(readerAppendGrowthChunkSize, cap(*dst)*2), maxBytes)
 		newCapacity = max(newCapacity, needed)
 		grown := make([]byte, len(*dst), newCapacity)
 		copy(grown, *dst)

@@ -5,6 +5,7 @@
 package pbo
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"errors"
@@ -120,7 +121,6 @@ func BenchmarkHeaderParsing(b *testing.B) {
 	for _, mode := range []string{"metadata", "reader"} {
 		b.Run(mode, func(b *testing.B) {
 			b.ReportAllocs()
-			b.SetBytes(int64(len(data)))
 
 			var calls, bytesRead int64
 
@@ -139,6 +139,43 @@ func BenchmarkHeaderParsing(b *testing.B) {
 				}
 
 				if err != nil {
+					b.Fatal(err)
+				}
+
+				calls = ra.calls
+				bytesRead = ra.bytesRead
+			}
+
+			b.ReportMetric(float64(calls), "readat/op")
+			b.ReportMetric(float64(bytesRead), "readbytes/op")
+		})
+	}
+}
+
+// BenchmarkMetadataHeaderBufferSizes compares bounded metadata scan buffer sizes.
+func BenchmarkMetadataHeaderBufferSizes(b *testing.B) {
+	data, err := os.ReadFile(filepath.Join("testdata", "dayz", "filebank", "source.pbo"))
+	if err != nil {
+		b.Fatal(err)
+	}
+
+	for _, size := range []int{512, 1024, 2048, 4096} {
+		b.Run(fmt.Sprintf("%dB", size), func(b *testing.B) {
+			b.ReportAllocs()
+
+			ra := &countingReaderAt{ReaderAt: bytes.NewReader(data)}
+			br := bufio.NewReaderSize(io.NewSectionReader(ra, 0, int64(len(data))), size)
+
+			var calls, bytesRead int64
+
+			for b.Loop() {
+				ra.calls = 0
+				ra.bytesRead = 0
+				br.Reset(io.NewSectionReader(ra, 0, int64(len(data))))
+
+				if _, _, err := scanHeaderSectionBuffered(
+					br, int64(len(data)), ReaderLimits{}, func(string, string) {},
+				); err != nil {
 					b.Fatal(err)
 				}
 

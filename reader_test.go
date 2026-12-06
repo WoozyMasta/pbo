@@ -216,6 +216,23 @@ func TestHeaderStreamLongFieldContinuesIntoEntryTable(t *testing.T) {
 	}
 }
 
+// TestMetadataHeaderReadAheadStaysBounded prevents metadata scans from consuming the entry table.
+func TestMetadataHeaderReadAheadStaysBounded(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join("testdata", "dayz", "filebank", "source.pbo"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	counted := &countingReaderAt{ReaderAt: bytes.NewReader(data)}
+	if _, err := ReadMetadataFromReaderAt(counted, int64(len(data)), ReaderLimits{}); err != nil {
+		t.Fatalf("ReadMetadataFromReaderAt: %v", err)
+	}
+
+	if counted.bytesRead > metadataHeaderBufferSize {
+		t.Fatalf("metadata scan read %d bytes, want at most %d", counted.bytesRead, metadataHeaderBufferSize)
+	}
+}
+
 // TestReader_PreservesRawControlAndInvalidUTF8EntryName verifies parsing retains original path bytes.
 func TestReader_PreservesRawControlAndInvalidUTF8EntryName(t *testing.T) {
 	name := []byte{0xff, 0x01, 'x'}
