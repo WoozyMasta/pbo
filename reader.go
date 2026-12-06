@@ -440,7 +440,18 @@ func parseRawMetadata(ra io.ReaderAt, size int64, limits ReaderLimits) (*Reader,
 		return nil, ErrNilReader
 	}
 
-	header, headers, tableOffset, err := parseHeaderSection(ra, size, limits)
+	br := entryTableReaderPool.Get().(*bufio.Reader) //nolint:forcetypeassert // pool contains only *bufio.Reader
+	br.Reset(io.NewSectionReader(ra, 0, size))
+
+	defer entryTableReaderPool.Put(br)
+
+	headers := make([]headerPair, 0, 4)
+
+	header, tableOffset, err := scanHeaderSectionBuffered(
+		ra, br, size, limits, func(key, value string) {
+			headers = append(headers, headerPair{Key: key, Value: value})
+		},
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -454,7 +465,7 @@ func parseRawMetadata(ra io.ReaderAt, size int64, limits ReaderLimits) (*Reader,
 		entries: make([]EntryInfo, 0, entryCapacity),
 	}
 
-	dataStart, err := parsed.parseEntriesBuffered(ra, tableOffset, size, limits)
+	dataStart, err := parsed.parseEntriesBuffered(br, tableOffset, size, limits)
 	if err != nil {
 		return nil, err
 	}
@@ -465,22 +476,48 @@ func parseRawMetadata(ra io.ReaderAt, size int64, limits ReaderLimits) (*Reader,
 }
 
 // parseHeaderSection parses bounded fixed header and key-value pairs.
-func parseHeaderSection(ra io.ReaderAt, size int64, limits ReaderLimits) ([]byte, []headerPair, int64, error) {
+func parseHeaderSection(ra io.ReaderAt, size int64, limits ReaderLimits) ([]headerPair, int64, error) {
 	headers := make([]headerPair, 0, 4)
 
-	header, offset, err := scanHeaderSection(ra, size, limits, func(key, value string) {
+	offset, err := scanHeaderSection(ra, size, limits, func(key, value string) {
 		headers = append(headers, headerPair{Key: key, Value: value})
 	})
 	if err != nil {
-		return nil, nil, 0, err
+		return nil, 0, err
 	}
 
-	return header, headers, offset, nil
+	return headers, offset, nil
 }
 
 // scanHeaderSection validates each property and visits it in wire order.
 func scanHeaderSection(
 	ra io.ReaderAt,
+	size int64,
+	limits ReaderLimits,
+	visit func(key, value string),
+) (int64, error) {
+	if ra == nil {
+		return 0, ErrNilReader
+	}
+
+	if size < headerSize {
+		return 0, fmt.Errorf("%w: short header", ErrInvalidHeader)
+	}
+
+	br := entryTableReaderPool.Get().(*bufio.Reader) //nolint:forcetypeassert // pool contains only *bufio.Reader
+	br.Reset(io.NewSectionReader(ra, 0, size))
+
+	defer entryTableReaderPool.Put(br)
+
+	_, offset, err := scanHeaderSectionBuffered(ra, br, size, limits, visit)
+
+	return offset, err
+}
+
+// scanHeaderSectionBuffered parses bounded properties from a stream positioned at the PBO start.
+func scanHeaderSectionBuffered(
+	ra io.ReaderAt,
+	br *bufio.Reader,
 	size int64,
 	limits ReaderLimits,
 	visit func(key, value string),
@@ -495,11 +532,9 @@ func scanHeaderSection(
 
 	limits.applyDefaults()
 
-	boundedRA := io.NewSectionReader(ra, 0, size)
 	header := make([]byte, headerSize)
-
-	if _, err := boundedRA.ReadAt(header, 0); err != nil {
-		if err == io.EOF {
+	if _, err := io.ReadFull(br, header); err != nil {
+		if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
 			return nil, 0, fmt.Errorf("%w: short header", ErrInvalidHeader)
 		}
 
@@ -518,9 +553,10 @@ func scanHeaderSection(
 		headerEnd = off + limits.MaxHeaderSectionBytes
 	}
 
-	headerRA := io.NewSectionReader(ra, 0, headerEnd)
+	var spill []byte
+
 	for count := 0; ; count++ {
-		key, n, err := readHeaderField(headerRA, size, headerEnd, off, limits.MaxHeaderFieldBytes)
+		key, n, err := readHeaderFieldBuffered(br, size, headerEnd, off, limits.MaxHeaderFieldBytes, &spill)
 		if err != nil {
 			return nil, 0, fmt.Errorf("read header key: %w", err)
 		}
@@ -538,7 +574,7 @@ func scanHeaderSection(
 			)
 		}
 
-		value, n, err := readHeaderField(headerRA, size, headerEnd, off, limits.MaxHeaderFieldBytes)
+		value, n, err := readHeaderFieldBuffered(br, size, headerEnd, off, limits.MaxHeaderFieldBytes, &spill)
 		if err != nil {
 			return nil, 0, fmt.Errorf("read header value: %w", err)
 		}
@@ -551,13 +587,19 @@ func scanHeaderSection(
 	return header, off, nil
 }
 
-// readHeaderField enforces the field and whole-section limits before growing its buffer.
-func readHeaderField(ra io.ReaderAt, sourceSize, headerEnd, offset int64, maxFieldBytes int) (string, int, error) {
+// readHeaderFieldBuffered reads one bounded NUL-terminated property from the shared stream.
+func readHeaderFieldBuffered(
+	br *bufio.Reader,
+	sourceSize, headerEnd, offset int64,
+	maxFieldBytes int,
+	spill *[]byte,
+) (string, int, error) {
 	if offset >= headerEnd {
 		if headerEnd < sourceSize {
 			return "", 0, fmt.Errorf(
 				"%w: header section exceeds %d bytes",
-				ErrReaderLimitExceeded, headerEnd-int64(headerSize),
+				ErrReaderLimitExceeded,
+				headerEnd-int64(headerSize),
 			)
 		}
 
@@ -565,41 +607,33 @@ func readHeaderField(ra io.ReaderAt, sourceSize, headerEnd, offset int64, maxFie
 	}
 
 	remaining := max(headerEnd-offset-1, 0)
-	fieldLimit := maxFieldBytes
+	fieldLimit := min(maxFieldBytes, int(min(remaining, int64(maxFieldBytes))))
+	value, n, err := readNullTerminatedBuffered(br, spill, fieldLimit)
 
-	if remaining < int64(fieldLimit) {
-		fieldLimit = int(remaining)
-	}
-
-	value, n, err := readNullTerminated(ra, headerEnd, offset, fieldLimit, ErrReaderLimitExceeded)
 	if err != nil && errors.Is(err, io.EOF) && headerEnd < sourceSize {
 		return "", 0, fmt.Errorf(
 			"%w: header section exceeds %d bytes",
-			ErrReaderLimitExceeded, headerEnd-int64(headerSize),
+			ErrReaderLimitExceeded,
+			headerEnd-int64(headerSize),
 		)
 	}
 
-	if errors.Is(err, ErrReaderLimitExceeded) && fieldLimit == maxFieldBytes {
-		return "", 0, fmt.Errorf(
-			"%w: header field exceeds %d bytes",
-			ErrReaderLimitExceeded, maxFieldBytes,
-		)
+	if errors.Is(err, ErrFileNameTooLong) {
+		if fieldLimit == maxFieldBytes {
+			return "", 0, fmt.Errorf("%w: header field exceeds %d bytes", ErrReaderLimitExceeded, maxFieldBytes)
+		}
+
+		return "", 0, ErrReaderLimitExceeded
 	}
 
 	return value, n, err
 }
 
 // parseEntriesBuffered parses entry records from index table and returns payload start offset.
-func (r *Reader) parseEntriesBuffered(ra io.ReaderAt, tableOffset, size int64, limits ReaderLimits) (int64, error) {
+func (r *Reader) parseEntriesBuffered(br *bufio.Reader, tableOffset, size int64, limits ReaderLimits) (int64, error) {
 	if tableOffset >= size {
 		return 0, fmt.Errorf("read entry filename: %w", io.EOF)
 	}
-
-	sr := io.NewSectionReader(ra, tableOffset, size-tableOffset)
-	br := entryTableReaderPool.Get().(*bufio.Reader) //nolint:forcetypeassert // pool contains only *bufio.Reader
-	br.Reset(sr)
-
-	defer entryTableReaderPool.Put(br)
 
 	off := tableOffset
 

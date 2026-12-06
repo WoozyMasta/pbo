@@ -86,7 +86,7 @@ func ReadMetadata(path string, limits ReaderLimits) (Metadata, error) {
 func ReadMetadataFromReaderAt(ra io.ReaderAt, size int64, limits ReaderLimits) (Metadata, error) {
 	var state metadataAccumulator
 
-	_, _, err := scanHeaderSection(ra, size, limits, func(key, value string) {
+	_, err := scanHeaderSection(ra, size, limits, func(key, value string) {
 		state.add(key, value)
 	})
 	if err != nil {
@@ -251,7 +251,7 @@ func ReadHeadersFromReaderAtWithOptions(ra io.ReaderAt, size int64, opts ReaderO
 
 	sealed := parseSealedKey(opts.SealedKey).enabled
 
-	_, headers, _, err := parseHeaderSection(ra, size, opts.Limits)
+	headers, _, err := parseHeaderSection(ra, size, opts.Limits)
 	if err != nil {
 		return nil, err
 	}

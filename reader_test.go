@@ -14,6 +14,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -186,6 +187,32 @@ func TestReaderLimits_HeaderAndEntryCount(t *testing.T) {
 	})
 	if !errors.Is(err, ErrReaderLimitExceeded) {
 		t.Fatalf("expected ErrReaderLimitExceeded for header section, got %v", err)
+	}
+}
+
+// TestHeaderStreamLongFieldContinuesIntoEntryTable verifies large values crossing buffer refills.
+func TestHeaderStreamLongFieldContinuesIntoEntryTable(t *testing.T) {
+	longPrefix := strings.Repeat("x", readerEntryBufferSize+31)
+	raw := makeReaderLimitFixture([]HeaderPair{{Key: PropertyPrefix, Value: longPrefix}}, [][]byte{[]byte("file.bin")})
+	counted := &countingReaderAt{ReaderAt: bytes.NewReader(raw)}
+
+	reader, err := NewReaderFromReaderAt(counted, int64(len(raw)))
+	if err != nil {
+		t.Fatalf("NewReaderFromReaderAt: %v", err)
+	}
+
+	defer func() { _ = reader.Close() }()
+
+	if got, ok := reader.Prefix(); !ok || got != longPrefix {
+		t.Fatalf("Prefix()=(%q, %t), want long prefix", got, ok)
+	}
+
+	if got := len(reader.EntriesView()); got != 1 {
+		t.Fatalf("entries = %d, want 1", got)
+	}
+
+	if counted.calls > 4 {
+		t.Fatalf("full parse made %d ReadAt calls, want at most 4", counted.calls)
 	}
 }
 

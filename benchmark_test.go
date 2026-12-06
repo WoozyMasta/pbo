@@ -35,6 +35,7 @@ var (
 type countingReaderAt struct {
 	io.ReaderAt       // Source archive reader.
 	calls       int64 // Number of delegated ReadAt calls.
+	bytesRead   int64 // Number of bytes returned by delegated ReadAt calls.
 }
 
 // countingWriterAt records exact WriteAt calls and updates the benchmark buffer.
@@ -106,6 +107,48 @@ func BenchmarkOpenParseLargePayloadFewEntries(b *testing.B) {
 		}
 
 		_ = r.Close()
+	}
+}
+
+// BenchmarkHeaderParsing measures metadata-only and full parsing on a game archive.
+func BenchmarkHeaderParsing(b *testing.B) {
+	data, err := os.ReadFile(filepath.Join("testdata", "dayz", "filebank", "source.pbo"))
+	if err != nil {
+		b.Fatal(err)
+	}
+
+	for _, mode := range []string{"metadata", "reader"} {
+		b.Run(mode, func(b *testing.B) {
+			b.ReportAllocs()
+			b.SetBytes(int64(len(data)))
+
+			var calls, bytesRead int64
+
+			for b.Loop() {
+				ra := &countingReaderAt{ReaderAt: bytes.NewReader(data)}
+				if mode == "metadata" {
+					_, err = ReadMetadataFromReaderAt(ra, int64(len(data)), ReaderLimits{})
+				} else {
+					var reader *Reader
+
+					reader, err = NewReaderFromReaderAt(ra, int64(len(data)))
+
+					if reader != nil {
+						_ = reader.Close()
+					}
+				}
+
+				if err != nil {
+					b.Fatal(err)
+				}
+
+				calls = ra.calls
+				bytesRead = ra.bytesRead
+			}
+
+			b.ReportMetric(float64(calls), "readat/op")
+			b.ReportMetric(float64(bytesRead), "readbytes/op")
+		})
 	}
 }
 
@@ -568,8 +611,10 @@ func BenchmarkSealedTransform64MiBCountingIO(b *testing.B) {
 // ReadAt delegates the read and increments the call counter.
 func (r *countingReaderAt) ReadAt(p []byte, off int64) (int, error) {
 	r.calls++
+	n, err := r.ReaderAt.ReadAt(p, off)
+	r.bytesRead += int64(n)
 
-	return r.ReaderAt.ReadAt(p, off)
+	return n, err
 }
 
 // WriteAt copies bytes into the buffer and increments the call counter.

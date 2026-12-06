@@ -194,7 +194,7 @@ func buildSealedLayout(ra io.ReaderAt, size int64, limits ReaderLimits) (sealedL
 		return layout, fmt.Errorf("%w: short header", ErrInvalidHeader)
 	}
 
-	_, _, tableOffset, err := parseHeaderSection(ra, size, limits)
+	_, tableOffset, err := parseHeaderSection(ra, size, limits)
 	if err != nil {
 		return layout, err
 	}
