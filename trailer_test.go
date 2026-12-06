@@ -233,6 +233,107 @@ func TestSHA1TrailerCandidateDoesNotReadAfterOpen(t *testing.T) {
 	}
 }
 
+// TestReadTrailerDigestReadsOnlyArchiveTail
+// guards trailer-aware discovery from parsing entry tables or reading payload data.
+func TestReadTrailerDigestReadsOnlyArchiveTail(t *testing.T) {
+	t.Parallel()
+
+	path := createMinimalPBO(t)
+
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	counted := &trailerCountingReaderAt{reader: bytes.NewReader(data)}
+
+	digest, ok, err := ReadTrailerDigest(counted, int64(len(data)))
+	if err != nil {
+		t.Fatalf("ReadTrailerDigest: %v", err)
+	}
+
+	if !ok {
+		t.Fatal("ReadTrailerDigest did not find trailer")
+	}
+
+	if counted.read != shaSize+1 {
+		t.Fatalf("ReadTrailerDigest read %d bytes, want %d", counted.read, shaSize+1)
+	}
+
+	reader, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	want, ok := reader.SHA1TrailerCandidate()
+	_ = reader.Close()
+
+	if !ok || digest != want {
+		t.Fatalf("digest = %x, want candidate %x (found=%t)", digest, want, ok)
+	}
+}
+
+// TestReadTrailerDigestHandlesShortAndInvalidInputs checks absent trailers and read failures.
+func TestReadTrailerDigestHandlesShortAndInvalidInputs(t *testing.T) {
+	t.Parallel()
+
+	for _, size := range []int64{-1, 0, 20} {
+		if _, ok, err := ReadTrailerDigest(bytes.NewReader(nil), size); err != nil || ok {
+			t.Errorf("size %d: got ok=%t err=%v, want absent", size, ok, err)
+		}
+	}
+
+	if _, _, err := ReadTrailerDigest(nil, 21); !errors.Is(err, ErrNilReader) {
+		t.Fatalf("nil ReaderAt error = %v, want ErrNilReader", err)
+	}
+
+	if _, ok, err := ReadTrailerDigest(bytes.NewReader(make([]byte, 21)), 22); err == nil || ok {
+		t.Fatalf("short source: got ok=%t err=%v, want read error", ok, err)
+	}
+
+	wrongMarker := bytes.Repeat([]byte{1}, 21)
+	if _, ok, err := ReadTrailerDigest(bytes.NewReader(wrongMarker), 21); err != nil || ok {
+		t.Fatalf("invalid marker: got ok=%t err=%v, want absent", ok, err)
+	}
+}
+
+// BenchmarkTrailerAwareDiscovery compares index parsing with tail-only lookup on a game PBO.
+func BenchmarkTrailerAwareDiscovery(b *testing.B) {
+	path := filepath.Join("testdata", "dayz", "filebank", "source.pbo")
+
+	data, err := os.ReadFile(path)
+	if err != nil {
+		b.Fatal(err)
+	}
+
+	b.Run("reader-candidate", func(b *testing.B) {
+		b.ReportAllocs()
+		b.SetBytes(int64(len(data)))
+
+		for range b.N {
+			reader, err := NewReaderFromReaderAt(bytes.NewReader(data), int64(len(data)))
+			if err != nil {
+				b.Fatal(err)
+			}
+
+			_, _ = reader.SHA1TrailerCandidate()
+			_ = reader.Close()
+		}
+	})
+
+	b.Run("tail-only", func(b *testing.B) {
+		b.ReportAllocs()
+		b.SetBytes(int64(len(data)))
+
+		for range b.N {
+			_, _, err := ReadTrailerDigest(bytes.NewReader(data), int64(len(data)))
+			if err != nil {
+				b.Fatal(err)
+			}
+		}
+	})
+}
+
 // TestComputeSignHash1ForSigningValidatesTrailerBoundary checks strict signing trailer rules.
 func TestComputeSignHash1ForSigningValidatesTrailerBoundary(t *testing.T) {
 	t.Parallel()

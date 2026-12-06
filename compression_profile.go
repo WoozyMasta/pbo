@@ -7,6 +7,7 @@ package pbo
 import (
 	"bytes"
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"io"
 	"path"
@@ -41,7 +42,12 @@ func selectCompressionInput(
 	in Input,
 	src io.Reader,
 ) (compressionSelection, error) {
-	if !shouldUseCompressionForInput(opts, matcher, in) {
+	useCompression, err := shouldUseCompressionForInput(opts, matcher, in)
+	if err != nil {
+		return compressionSelection{}, fmt.Errorf("select compression for %s: %w", in.Path, err)
+	}
+
+	if !useCompression {
 		return compressionSelection{source: src}, nil
 	}
 
@@ -62,7 +68,7 @@ func selectCompressionInput(
 	prefix := make([]byte, prefixSize)
 	n, err := io.ReadFull(src, prefix)
 
-	if err != nil && err != io.EOF && err != io.ErrUnexpectedEOF {
+	if err != nil && !errors.Is(err, io.EOF) && !errors.Is(err, io.ErrUnexpectedEOF) {
 		return compressionSelection{}, fmt.Errorf("read compression profile prefix for %s: %w", in.Path, err)
 	}
 

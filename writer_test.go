@@ -66,7 +66,11 @@ func TestShouldUseCompressionForInput(t *testing.T) {
 	hasCandidates := false
 
 	for i := range want {
-		got := shouldUseCompressionForInput(opts, matcher, inputs[i])
+		got, err := shouldUseCompressionForInput(opts, matcher, inputs[i])
+		if err != nil {
+			t.Fatalf("shouldUseCompressionForInput[%d]: %v", i, err)
+		}
+
 		if got != want[i] {
 			t.Fatalf("shouldUseCompressionForInput[%d]=%v, want %v", i, got, want[i])
 		}

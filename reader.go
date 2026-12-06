@@ -88,6 +88,44 @@ type headerPair struct {
 	Value string
 }
 
+// ReadTrailerDigest reads the digest stored in the final SHA-1 trailer, when present.
+//
+// It reads only the final 21 bytes and does not verify the digest or establish
+// that the trailer is structurally valid for the archive's payload layout.
+// Sealed PBO trailers are outside the transformed payload region
+// and are read directly, like plain PBO trailers.
+func ReadTrailerDigest(ra io.ReaderAt, size int64) ([shaSize]byte, bool, error) {
+	if ra == nil {
+		return [shaSize]byte{}, false, ErrNilReader
+	}
+
+	if size < shaSize+1 {
+		return [shaSize]byte{}, false, nil
+	}
+
+	var tail [shaSize + 1]byte
+
+	n, err := ra.ReadAt(tail[:], size-int64(len(tail)))
+
+	if err != nil && (err != io.EOF || n != len(tail)) {
+		return [shaSize]byte{}, false, fmt.Errorf("read trailer digest: %w", err)
+	}
+
+	if n != len(tail) {
+		return [shaSize]byte{}, false, fmt.Errorf("read trailer digest: %w", io.ErrUnexpectedEOF)
+	}
+
+	if tail[0] != 0 {
+		return [shaSize]byte{}, false, nil
+	}
+
+	var digest [shaSize]byte
+
+	copy(digest[:], tail[1:])
+
+	return digest, true, nil
+}
+
 // Open opens PBO file by path and parses index/header structures.
 func Open(path string) (*Reader, error) {
 	return OpenWithOptions(path, ReaderOptions{})

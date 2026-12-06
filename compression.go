@@ -60,7 +60,6 @@ func (r *byteChunksReader) Read(p []byte) (int, error) {
 
 // newCompressMatcher compiles compression path rules.
 func newCompressMatcher(rules []pathrules.Rule, opts pathrules.MatcherOptions) (*compressMatcher, error) {
-	rules = normalizeCompressRules(rules)
 	if len(rules) == 0 {
 		return nil, nil
 	}
@@ -73,54 +72,38 @@ func newCompressMatcher(rules []pathrules.Rule, opts pathrules.MatcherOptions) (
 	return &compressMatcher{matcher: matcher}, nil
 }
 
-// normalizeCompressRules normalizes rule patterns and drops empty patterns.
-func normalizeCompressRules(rules []pathrules.Rule) []pathrules.Rule {
-	normalized := make([]pathrules.Rule, 0, len(rules))
-	for _, rule := range rules {
-		pattern := normalizePathForMatching(rule.Pattern)
-		if pattern == "" {
-			continue
-		}
-
-		normalized = append(normalized, pathrules.Rule{
-			Action:  rule.Action,
-			Pattern: pattern,
-		})
-	}
-
-	return normalized
-}
-
 // Match reports whether path is included by at least one compress rule.
-func (m *compressMatcher) Match(path string) bool {
+func (m *compressMatcher) Match(path string) (bool, error) {
 	if m == nil || m.matcher == nil {
-		return false
+		return false, nil
 	}
 
 	candidate := NormalizePath(path)
-	if candidate == "" {
-		return false
+
+	included, err := m.matcher.Included(candidate, false)
+	if err != nil {
+		return false, fmt.Errorf("match compression path %q: %w", candidate, err)
 	}
 
-	return m.matcher.Included(candidate, false)
+	return included, nil
 }
 
 // shouldCompress returns true if path and size pass compression policy.
-func shouldCompress(opts PackOptions, matcher *compressMatcher, path string, size uint32) bool {
+func shouldCompress(opts PackOptions, matcher *compressMatcher, path string, size uint32) (bool, error) {
 	if !opts.Compress {
-		return false
+		return false, nil
 	}
 
 	if !shouldCompressBySize(opts, size) {
-		return false
+		return false, nil
 	}
 
 	if len(opts.CompressRules) == 0 {
-		return autoCompressionMayApply(path)
+		return autoCompressionMayApply(path), nil
 	}
 
 	if matcher == nil {
-		return false
+		return false, nil
 	}
 
 	return matcher.Match(path)

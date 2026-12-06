@@ -960,25 +960,25 @@ func writeRewriteInputPayload(
 }
 
 // shouldUseCompressionForInput reports whether input should enter compression candidate path.
-func shouldUseCompressionForInput(opts PackOptions, matcher *compressMatcher, in Input) bool {
+func shouldUseCompressionForInput(opts PackOptions, matcher *compressMatcher, in Input) (bool, error) {
 	if !opts.Compress {
-		return false
+		return false, nil
 	}
 
 	if shouldSkipCompressBySizeHint(opts, in.SizeHint) {
-		return false
+		return false, nil
 	}
 
 	if in.SizeHint > int64(^uint32(0)) {
-		return false
+		return false, nil
 	}
 
 	if len(opts.CompressRules) == 0 {
-		return autoCompressionMayApply(in.Path)
+		return autoCompressionMayApply(in.Path), nil
 	}
 
 	if matcher == nil {
-		return false
+		return false, nil
 	}
 
 	if in.SizeHint > 0 {

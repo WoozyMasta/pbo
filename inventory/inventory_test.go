@@ -228,6 +228,30 @@ func TestScanTrailerDigest(t *testing.T) {
 	}
 }
 
+// BenchmarkScanTrailerDigest compares ordinary and trailer-aware discovery on a game PBO.
+func BenchmarkScanTrailerDigest(b *testing.B) {
+	root := filepath.Join("..", "testdata", "dayz", "filebank")
+
+	for _, include := range []bool{false, true} {
+		name := "without-digest"
+		if include {
+			name = "with-digest"
+		}
+
+		b.Run(name, func(b *testing.B) {
+			b.ReportAllocs()
+
+			for range b.N {
+				if _, err := inventory.Scan(context.Background(), root, inventory.Options{
+					IncludeTrailerDigest: include,
+				}); err != nil {
+					b.Fatal(err)
+				}
+			}
+		})
+	}
+}
+
 // TestScanIncludeEBO keeps an unreadable header in the inventory alongside valid EBO metadata.
 func TestScanIncludeEBO(t *testing.T) {
 	t.Parallel()

@@ -115,7 +115,8 @@ type PackOptions struct {
 	// Headers are written in deterministic order.
 	Headers []HeaderPair `json:"headers,omitempty" yaml:"headers,omitempty"`
 
-	// CompressRules override the automatic profile with ordered path rules.
+	// CompressRules override the automatic profile with ordered pathrules patterns.
+	// Pattern syntax is passed to pathrules unchanged.
 	CompressRules []pathrules.Rule `json:"compress_rules,omitempty" yaml:"compress_rules,omitempty"`
 
 	// WriterBufferSize is buffered writer size in bytes.

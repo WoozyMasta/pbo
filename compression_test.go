@@ -10,6 +10,7 @@ import (
 	"io"
 	"math/rand"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/woozymasta/lzss"
@@ -48,7 +49,11 @@ func TestCompressMatcherMatch(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
-			got := matcher.Match(tc.path)
+			got, err := matcher.Match(tc.path)
+			if err != nil {
+				t.Fatalf("matcher.Match(%q): %v", tc.path, err)
+			}
+
 			if got != tc.want {
 				t.Fatalf("Match(%q) = %v, want %v", tc.path, got, tc.want)
 			}
@@ -73,19 +78,30 @@ func TestShouldCompressPolicy(t *testing.T) {
 		t.Fatalf("new matcher: %v", err)
 	}
 
-	if shouldCompress(opts, matcher, "a.bin", 99) {
+	should := func(path string, size uint32) bool {
+		t.Helper()
+
+		got, err := shouldCompress(opts, matcher, path, size)
+		if err != nil {
+			t.Fatalf("shouldCompress(%q, %d): %v", path, size, err)
+		}
+
+		return got
+	}
+
+	if should("a.bin", 99) {
 		t.Fatal("expected false for file below min size")
 	}
 
-	if shouldCompress(opts, matcher, "a.bin", 1001) {
+	if should("a.bin", 1001) {
 		t.Fatal("expected false for file above max size")
 	}
 
-	if shouldCompress(opts, matcher, "a.txt", 500) {
+	if should("a.txt", 500) {
 		t.Fatal("expected false for unmatched path")
 	}
 
-	if !shouldCompress(opts, matcher, "a.bin", 500) {
+	if !should("a.bin", 500) {
 		t.Fatal("expected true for matched path in size range")
 	}
 }
@@ -106,16 +122,89 @@ func TestCompressMatcherIncludeExcludeRules(t *testing.T) {
 		t.Fatalf("new matcher: %v", err)
 	}
 
-	if !matcher.Match("scripts/main.c") {
+	matched, err := matcher.Match("scripts/main.c")
+	if err != nil {
+		t.Fatalf("matcher.Match: %v", err)
+	}
+
+	if !matched {
 		t.Fatal("scripts/main.c must be included by rules")
 	}
 
-	if matcher.Match("scripts/tmp/a.c") {
+	matched, err = matcher.Match("scripts/tmp/a.c")
+	if err != nil {
+		t.Fatalf("matcher.Match: %v", err)
+	}
+
+	if matched {
 		t.Fatal("scripts/tmp/a.c must be excluded by rules")
 	}
 
-	if !matcher.Match("SCRIPTS/TMP/keep/a.c") {
+	matched, err = matcher.Match("SCRIPTS/TMP/keep/a.c")
+	if err != nil {
+		t.Fatalf("matcher.Match: %v", err)
+	}
+
+	if !matched {
 		t.Fatal("SCRIPTS/TMP/keep/a.c must be re-included by rules")
+	}
+}
+
+// TestCompressMatcherPreservesPatternEscapes verifies Rule.Pattern syntax reaches pathrules unchanged.
+func TestCompressMatcherPreservesPatternEscapes(t *testing.T) {
+	t.Parallel()
+
+	matcher, err := newCompressMatcher([]pathrules.Rule{
+		{Action: pathrules.ActionInclude, Pattern: `literal\*.paa`},
+	}, pathrules.MatcherOptions{
+		CaseInsensitive: true,
+		DefaultAction:   pathrules.ActionExclude,
+	})
+	if err != nil {
+		t.Fatalf("new matcher: %v", err)
+	}
+
+	matched, err := matcher.Match("literal*.paa")
+	if err != nil {
+		t.Fatalf("matcher.Match: %v", err)
+	}
+
+	if !matched {
+		t.Fatal("escaped wildcard must match a literal asterisk")
+	}
+
+	matched, err = matcher.Match("literalx.paa")
+	if err != nil {
+		t.Fatalf("matcher.Match: %v", err)
+	}
+
+	if matched {
+		t.Fatal("escaped wildcard must not match another character")
+	}
+}
+
+// TestSelectCompressionInputReturnsMatcherPathErrors verifies invalid candidates are not silently skipped.
+func TestSelectCompressionInputReturnsMatcherPathErrors(t *testing.T) {
+	t.Parallel()
+
+	opts := PackOptions{Compress: true, CompressRules: includeRules("*.paa")}
+	opts.applyDefaults()
+
+	matcher, err := newCompressMatcher(opts.CompressRules, opts.CompressMatcherOptions)
+	if err != nil {
+		t.Fatalf("new matcher: %v", err)
+	}
+
+	for _, path := range []string{"", "invalid\x00path"} {
+		_, err = selectCompressionInput(
+			opts,
+			matcher,
+			Input{Path: path},
+			strings.NewReader("payload"),
+		)
+		if !errors.Is(err, pathrules.ErrInvalidPath) {
+			t.Fatalf("selectCompressionInput(%q) error = %v, want ErrInvalidPath", path, err)
+		}
 	}
 }
 

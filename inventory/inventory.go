@@ -71,7 +71,7 @@ type Options struct {
 	// IncludeEBO inventories .ebo files through the same header-only reader as .pbo files.
 	IncludeEBO bool
 
-	// IncludeTrailerDigest parses archive tables to report a structural SHA1 trailer candidate.
+	// IncludeTrailerDigest reads the claimed SHA1 digest from the archive tail without verification.
 	// It does not verify the digest and does not read payload contents.
 	IncludeTrailerDigest bool
 }
@@ -381,19 +381,11 @@ func (state *scanner) readArchive(relative string, kind ArchiveKind) {
 	}
 
 	if state.opts.IncludeTrailerDigest && kind == KindPBO {
-		reader, err := pbo.NewReaderFromReaderAtWithOptions(
-			file,
-			info.Size(),
-			pbo.ReaderOptions{Limits: state.opts.Limits},
-		)
+		digest, ok, err := pbo.ReadTrailerDigest(file, info.Size())
 		if err != nil {
 			state.report(relative, DiagnosticReadArchive, err.Error())
-		} else if digest, ok := reader.SHA1TrailerCandidate(); ok {
+		} else if ok {
 			archive.TrailerSHA1 = hex.EncodeToString(digest[:])
-		}
-
-		if reader != nil {
-			_ = reader.Close()
 		}
 	}
 
