@@ -22,7 +22,7 @@ jobs:
           go-version-file: go.mod
 
       - name: Run test suite
-        run: go test ./...
+        run: make test-all
 
   test:
     runs-on: ubuntu-latest
