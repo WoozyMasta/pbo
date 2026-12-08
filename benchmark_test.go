@@ -1061,7 +1061,7 @@ func benchmarkLargePath(i int) string {
 		fmt.Sprintf("grp_%03d", i%173),
 		fmt.Sprintf("pack_%03d", (i/173)%211),
 		fmt.Sprintf("layer_%03d", (i/370)%257),
-		fmt.Sprintf("entry_%05d_%08x.%s", i, i*2654435761, ext),
+		fmt.Sprintf("entry_%05d_%08x.%s", i, int64(i)*2654435761, ext),
 	)
 }
 
