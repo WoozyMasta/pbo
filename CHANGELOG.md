@@ -14,7 +14,7 @@ and this project adheres to [Semantic Versioning][].
 ### Removed
 -->
 
-## Unreleased
+## [0.6.0][] - 2026-12-09
 
 ### Added
 
@@ -29,6 +29,8 @@ and this project adheres to [Semantic Versioning][].
   and grouping archives by virtual prefix,
   with configurable directory filters and link traversal.
 * `pbo/inventory/svg` rendering for PBO inventory.
+
+[0.6.0]: https://github.com/WoozyMasta/pbo/compare/v0.5.0...v0.6.0
 
 ## [0.5.0][] - 2026-11-22
 
