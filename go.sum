@@ -1,6 +1,6 @@
-github.com/woozymasta/bimime v0.3.0 h1:QuAA8VBhA6e+qgEp9BuSj2cxwuzVjRdq2Bns4JhsyPQ=
-github.com/woozymasta/bimime v0.3.0/go.mod h1:73SVSr0qNfkd/93yfOAusXAeIfxQUvcDBRK8W320AcU=
-github.com/woozymasta/lzss v0.3.0 h1:lotwPyB6++xv/zHxkZEOFrraGd+Xd/U0b8IZLDool5I=
-github.com/woozymasta/lzss v0.3.0/go.mod h1:+Y2qv2tzElN3GxlKC7dsx9Rnn+iqNqmFuIJlQHtChk0=
-github.com/woozymasta/pathrules v0.3.0 h1:4lXcdesFSDMnRt4XIoYgoRWf4uCnl+r8rzD6ptqqQjw=
-github.com/woozymasta/pathrules v0.3.0/go.mod h1:0401/EsfFK1efQsnCcVTqE5ZH7FeBbE+odbO1/3mM2I=
+github.com/woozymasta/bimime v0.4.0 h1:D9F3IciIAALfUhKyKa8bMEMl38nx/j/PklF2i9Hs/mo=
+github.com/woozymasta/bimime v0.4.0/go.mod h1:73SVSr0qNfkd/93yfOAusXAeIfxQUvcDBRK8W320AcU=
+github.com/woozymasta/lzss v0.3.1 h1:g41Xtejz/XVKi7lVsB0plLoXLjQZidQDZpB69YZwfwU=
+github.com/woozymasta/lzss v0.3.1/go.mod h1:+Y2qv2tzElN3GxlKC7dsx9Rnn+iqNqmFuIJlQHtChk0=
+github.com/woozymasta/pathrules v0.4.0 h1:lN78v6z40YowGV9r0J/oluksD8j7DUP+fbrLDuzQyHU=
+github.com/woozymasta/pathrules v0.4.0/go.mod h1:0401/EsfFK1efQsnCcVTqE5ZH7FeBbE+odbO1/3mM2I=
